@@ -1,0 +1,71 @@
+[package]
+name = "bifrost-desktop"
+version = "0.1.0"
+description = "Bifrost — Local-first Windows Dynamic Island and Phone Link companion"
+authors = ["Bifrost contributors"]
+edition = "2024"
+
+[lib]
+name = "bifrost_desktop_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-autostart = "2"
+nectarlink-core.workspace = true
+nectarlink-protocol.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+once_cell = "1.20"
+sysinfo = "0.33"
+base64 = "0.22"
+dirs = "6"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+brightness = "0.8"
+windows-collections = "0.3"
+windows-future = "0.3"
+
+[target.'cfg(target_os = "windows")'.dependencies.windows]
+workspace = true
+features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Power",
+  "Win32_System_Threading",
+  "Win32_System_WinRT",
+  "Win32_Devices_Properties",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Devices_Display",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_Shell",
+  "Win32_Storage_FileSystem",
+  "Media",
+  "Media_Control",
+  "Foundation",
+  "Foundation_Collections",
+  "Storage",
+  "Storage_Streams",
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "ApplicationModel",
+  "ApplicationModel_DataTransfer",
+]
+
+[lints]
