@@ -82,6 +82,7 @@ export interface BifrostSnapshot {
   phoneNotifications: PhoneNotificationItem[];
   mirroring: boolean;
   mirrorPeer?: string | null;
+  startupError?: string | null;
 }
 
 const EMPTY_SNAPSHOT: BifrostSnapshot = {
@@ -306,7 +307,7 @@ export function useBifrostLink() {
     latestTransfer,
     clearLatestTransfer,
     busy,
-    error,
+    error: error ?? snapshot.startupError ?? null,
     refreshSnapshot,
     startQrPairing,
     cancelPairing,

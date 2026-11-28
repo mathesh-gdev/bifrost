@@ -125,11 +125,13 @@ pub struct BifrostSnapshot {
     pub phone_notifications: Vec<PhoneNotificationDto>,
     pub mirroring: bool,
     pub mirror_peer: Option<String>,
+    pub startup_error: Option<String>,
 }
 
 #[derive(Default)]
 struct InnerState {
     node: Option<Arc<Node>>,
+    startup_error: Option<String>,
     batteries: HashMap<DeviceId, (u8, bool)>,
     discovered: HashMap<DeviceId, DiscoveredDevice>,
     phone_notifications: HashMap<(DeviceId, String), Notification>,
@@ -156,6 +158,17 @@ impl Default for BifrostState {
 impl BifrostState {
     pub fn node(&self) -> Option<Arc<Node>> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).node.clone()
+    }
+
+    pub fn node_or_err(&self) -> Result<Arc<Node>, String> {
+        let locked = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(node) = locked.node.as_ref() {
+            return Ok(Arc::clone(node));
+        }
+        if let Some(err) = locked.startup_error.as_ref() {
+            return Err(format!("Bifrost link failed to start: {err}"));
+        }
+        Err("Bifrost link not started".to_string())
     }
 
     pub fn active_call_target(&self) -> Option<(DeviceId, String)> {
@@ -242,6 +255,7 @@ impl BifrostState {
             phone_notifications,
             mirroring: locked.mirror_peer.is_some(),
             mirror_peer: locked.mirror_peer.map(|d| d.to_string()),
+            startup_error: locked.startup_error.clone(),
         }
     }
 }
@@ -592,6 +606,7 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
                 {
                     let mut locked = state_clone.inner.lock().unwrap_or_else(|e| e.into_inner());
                     locked.node = Some(Arc::clone(&node));
+                    locked.startup_error = None;
                 }
                 sync_deck_audio_state(&state_clone);
                 let _ = app.emit("bifrost-state", state_clone.snapshot());
@@ -601,7 +616,13 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
                 }
             }
             Err(e) => {
-                eprintln!("[Bifrost] Failed to start Bifrost Node: {e}");
+                let msg = e.to_string();
+                eprintln!("[Bifrost] Failed to start Bifrost Node: {msg}");
+                {
+                    let mut locked = state_clone.inner.lock().unwrap_or_else(|e| e.into_inner());
+                    locked.startup_error = Some(msg);
+                }
+                let _ = app.emit("bifrost-state", state_clone.snapshot());
             }
         }
     });
@@ -835,7 +856,7 @@ pub async fn bifrost_start_qr_pairing(
     app: AppHandle,
     state: tauri::State<'_, BifrostState>,
 ) -> Result<PairingUiState, String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     node.set_discovery_fast(true);
     let pairing_uri = node.pairing_start_qr().await.map_err(|e| e.to_string())?;
     let uri = pairing_uri.to_uri();
@@ -869,7 +890,7 @@ pub async fn bifrost_pair_nearby(
     state: tauri::State<'_, BifrostState>,
     peer_id: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = peer_id.parse().map_err(|_| "Invalid peer ID".to_string())?;
     node.pairing_start_nearby(peer).await.map_err(|e| e.to_string())?;
     let _ = app.emit("bifrost-state", state.snapshot());
@@ -882,7 +903,7 @@ pub fn bifrost_confirm_sas(
     state: tauri::State<'_, BifrostState>,
     codes_match: bool,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     node.pairing_confirm(codes_match).map_err(|e| e.to_string())?;
     if !codes_match {
         state.inner.lock().unwrap_or_else(|e| e.into_inner()).pairing = None;
@@ -897,7 +918,7 @@ pub async fn bifrost_unpair(
     state: tauri::State<'_, BifrostState>,
     peer_id: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = peer_id.parse().map_err(|_| "Invalid peer ID".to_string())?;
     node.unpair(peer).await.map_err(|e| e.to_string())?;
     let _ = app.emit("bifrost-state", state.snapshot());
@@ -909,7 +930,7 @@ pub async fn bifrost_refresh_devices(
     app: AppHandle,
     state: tauri::State<'_, BifrostState>,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     node.set_discovery_fast(true);
     node.network_changed().await;
     node.refresh().await;
@@ -930,7 +951,7 @@ pub async fn bifrost_dismiss_phone_notification(
     device_id: String,
     key: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.dismiss_notification(peer, key.clone())
         .await
@@ -954,7 +975,7 @@ pub async fn bifrost_notification_action(
     action_id: String,
     reply: Option<String>,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.run_notification_action(peer, key, action_id, reply)
         .await
@@ -970,7 +991,7 @@ pub async fn bifrost_call_command(
     call_id: String,
     action: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     let cmd = CallCommand::parse(&action, None)
         .ok_or_else(|| format!("Unsupported call action: {action}"))?;
@@ -986,7 +1007,7 @@ pub async fn bifrost_quick_sms(
     number: String,
     body: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.sms_send(peer, vec![number], body)
         .await
@@ -999,7 +1020,7 @@ pub async fn bifrost_start_mirror(
     state: tauri::State<'_, BifrostState>,
     device_id: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     {
         let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -1032,7 +1053,7 @@ pub async fn bifrost_stop_mirror(
     state: tauri::State<'_, BifrostState>,
     device_id: String,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.mirror_stop(peer, 0).await;
     {
@@ -1060,7 +1081,7 @@ pub async fn bifrost_mirror_input(
     device_id: String,
     input: FrontendMirrorInput,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     let mapped = match input {
         FrontendMirrorInput::Touch { action, x, y } => MirrorInput::Touch {
@@ -1088,7 +1109,7 @@ pub async fn bifrost_mirror_power(
     stay_awake: bool,
     screen_off: bool,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.mirror_power(peer, stay_awake, screen_off)
         .await
@@ -1101,7 +1122,7 @@ pub async fn bifrost_mirror_rotate(
     device_id: String,
     landscape: bool,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.mirror_rotate(peer, landscape)
         .await
@@ -1148,7 +1169,7 @@ pub async fn bifrost_send_files(
     device_id: Option<String>,
     paths: Vec<String>,
 ) -> Result<String, String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = match device_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(id) => id.parse().map_err(|_| "Invalid device ID".to_string())?,
         None => {
@@ -1220,7 +1241,7 @@ pub async fn bifrost_set_remote_input(
     device_id: String,
     enabled: bool,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
     node.set_device_toggle(peer, "remote_input", enabled)
         .map_err(|e| e.to_string())?;

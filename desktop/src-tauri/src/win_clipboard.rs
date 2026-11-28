@@ -422,7 +422,7 @@ pub fn get_clipboard_history(
 
 #[tauri::command]
 pub fn copy_clipboard_item(state: tauri::State<'_, BifrostState>, id: String) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     node.copy_clipboard_history(&id).map_err(|e| e.to_string())
 }
 
@@ -432,7 +432,7 @@ pub async fn push_clipboard_to_phone(
     text: String,
     peer_id: Option<String>,
 ) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     if let Some(pid) = peer_id {
         let device: bifrost_core::DeviceId =
             pid.parse().map_err(|_| "Invalid device ID".to_string())?;
@@ -494,6 +494,6 @@ pub fn delete_clipboard_item(state: tauri::State<'_, BifrostState>, id: String) 
 
 #[tauri::command]
 pub fn clear_clipboard_history(state: tauri::State<'_, BifrostState>) -> Result<(), String> {
-    let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
+    let node = state.node_or_err()?;
     node.clear_clipboard_history().map_err(|e| e.to_string())
 }
