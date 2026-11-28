@@ -9,8 +9,10 @@ import { useBrightness } from "../../hooks/useBrightness";
 import { useAudioDevices } from "../../hooks/useAudioDevices";
 import { usePerAppMixer } from "../../hooks/usePerAppMixer";
 import {
+  AppWindow,
   Bell,
   CheckSquare,
+  ChevronUp,
   Clipboard,
   Folder,
   Music,
@@ -29,6 +31,7 @@ import { useFileShelf } from "../../hooks/useFileShelf";
 import { useProductivity } from "../../hooks/useProductivity";
 import { useAppearance, hexToRgba } from "../../hooks/useAppearance";
 import { useSettings } from "../../hooks/useSettings";
+import { useRecentApps } from "../../hooks/useRecentApps";
 import { useAdaptivePolling } from "../../hooks/useAdaptivePolling";
 import { useScreenReader, useAnnounceListChange, ScreenReaderLiveRegions } from "../../hooks/useScreenReader";
 import { useDesktopGestures } from "../../hooks/useDesktopGestures";
@@ -81,10 +84,22 @@ const EXPANDED_TAB_CONFIG: Array<{
   { id: "settings", label: "Prefs", Icon: Settings, ariaLabel: "Settings" },
 ];
 
-// Helper to get current time string
-const getTimeString = () => {
+// Helper to get current time string + optional 12h AM/PM period
+const getClockParts = (use12h: boolean): { time: string; period: string } => {
   const now = new Date();
-  return now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (!use12h) {
+    return {
+      time: now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }),
+      period: "",
+    };
+  }
+  const h = now.getHours();
+  const h12 = h % 12 || 12;
+  const mins = now.getMinutes().toString().padStart(2, "0");
+  return {
+    time: `${h12}:${mins}`,
+    period: h >= 12 ? "PM" : "AM",
+  };
 };
 
 const getDateString = () => {
@@ -120,6 +135,7 @@ function panelHasUnsavedDraft(container: HTMLElement | null): boolean {
 }
 
 export function Pill() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const {
     isBooting,
     isIdle,
@@ -135,7 +151,9 @@ export function Pill() {
     backgroundStates,
     setTimerState,
     setTimerAlert,
-  } = usePillState();
+  } = usePillState({
+    shouldPreventCollapse: () => panelHasUnsavedDraft(containerRef.current),
+  });
   
   // Adaptive polling for reduced CPU usage
   const { triggerActivity } = useAdaptivePolling({
@@ -335,6 +353,7 @@ export function Pill() {
 
   // Centralized settings (motion, behavior, timer persistence)
   const { settings: appSettings, update: updateSettings } = useSettings();
+  const use12hClock = appSettings.behavior.time_format === "12h";
 
   // Album art accent color polling
   const [albumAccentColor, setAlbumAccentColor] = useState<string | null>(null);
@@ -389,21 +408,34 @@ export function Pill() {
   const [notifReplyText, setNotifReplyText] = useState("");
   const [notifActionBusy, setNotifActionBusy] = useState(false);
 
-  // Whether to show notification badge in the pill
-  const hasNotificationBadge = appSettings.layout.idle_indicators.notifications && notifications.length > 0 &&
-    (notificationPhase === "showing" || notificationPhase === "idle");
+  // Whether to show notification badge in the pill (PC + Phone)
+  const totalNotificationsCount = notifications.length + bifrost.snapshot.phoneNotifications.length;
+  const hasNotificationBadge =
+    appSettings.layout.idle_indicators.notifications &&
+    totalNotificationsCount > 0 &&
+    (bifrost.snapshot.phoneNotifications.length > 0 ||
+      notificationPhase === "showing" ||
+      notificationPhase === "idle");
   const themeTokens = createPillThemeTokens({ ...appearance.active, accentColor: effectiveAccentColor });
   const reducedMotion = resolveReducedMotion(appSettings.motion.reduced_motion_override);
   const visibleTabs = EXPANDED_TAB_CONFIG.filter((tab) => appSettings.layout.visible_tabs[tab.id]);
   const safeTabs = visibleTabs.length > 0 ? visibleTabs : EXPANDED_TAB_CONFIG;
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const expandedContentRef = useRef<HTMLDivElement>(null);
   const pillToggleRef = useRef<HTMLDivElement>(null);
+  const [isTucked, setIsTucked] = useState(false);
+  const { recentApps, refreshRecentApps, focusRecentApp } = useRecentApps(
+    !isBooting && !isExpanded && !isTucked
+  );
+  const [isDraggingPill, setIsDraggingPill] = useState(false);
+  const isDraggingPillRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
+  const tuckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [bootPhase, setBootPhase] = useState<"dot" | "morph" | "complete">("dot");
   const [activeTab, setActiveTab] = useState<ExpandedTab>("timer");
   const [notificationsView, setNotificationsView] = useState<"live" | "history">("live");
-  const [time, setTime] = useState(getTimeString);
+  const [time, setTime] = useState(() => getClockParts(use12hClock).time);
+  const [timePeriod, setTimePeriod] = useState(() => getClockParts(use12hClock).period);
   const [dateStr, setDateStr] = useState(getDateString);
   const [seconds, setSeconds] = useState(getSecondsString);
   const panelTransitionDuration = reducedMotion ? 0.08 : PILL_DURATION_FAST;
@@ -432,7 +464,9 @@ export function Pill() {
       // however, change every tick AND are only shown in the expanded header — so
       // only update them while expanded. This stops a full per-second re-render of
       // the whole Pill while it sits collapsed (the common state).
-      setTime(getTimeString());
+      const parts = getClockParts(use12hClock);
+      setTime(parts.time);
+      setTimePeriod(parts.period);
       setDateStr(getDateString());
       if (isExpanded) setSeconds(getSecondsString());
     };
@@ -442,27 +476,28 @@ export function Pill() {
 
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [shouldTickClock, isExpanded]);
+  }, [shouldTickClock, isExpanded, use12hClock]);
 
   // When app becomes visible again, sync time immediately
   useEffect(() => {
     if (!shouldTickClock) return;
     const onVisibilityChange = () => {
       if (!document.hidden) {
-        setTime(getTimeString());
+        const parts = getClockParts(use12hClock);
+        setTime(parts.time);
+        setTimePeriod(parts.period);
         setDateStr(getDateString());
         setSeconds(getSecondsString());
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [shouldTickClock]);
+  }, [shouldTickClock, use12hClock]);
 
   // Determine what to show based on active content state
   const hasTimerActive = timer.isActive || timer.isComplete;
   const hasTimerAlert = timer.isComplete;
   const hasMediaPlaying = media?.isPlaying ?? false;
-  const showTimerInIdle = hasTimerActive && !isExpanded;
   const showMediaInIdle = hasMediaPlaying && !isExpanded && appSettings.layout.idle_indicators.media;
 
   // Whether to show battery indicator in the idle pill
@@ -472,10 +507,10 @@ export function Pill() {
     const parts = [`Bifrost. ${time}.`];
     if (timer.isComplete) parts.push("Timer finished.");
     else if (timer.isActive) parts.push(`Timer ${formatTime(timer.remainingSeconds)} remaining.`);
-    if (notifications.length > 0) parts.push(`${notifications.length} notification${notifications.length === 1 ? "" : "s"}.`);
+    if (totalNotificationsCount > 0) parts.push(`${totalNotificationsCount} notification${totalNotificationsCount === 1 ? "" : "s"}.`);
     if (battery.hasBattery) parts.push(`Battery ${battery.percent}%${battery.isCharging ? ", charging" : ""}.`);
     return parts.join(" ");
-  }, [time, timer.isComplete, timer.isActive, timer.remainingSeconds, formatTime, notifications.length, battery.hasBattery, battery.percent, battery.isCharging]);
+  }, [time, timer.isComplete, timer.isActive, timer.remainingSeconds, formatTime, totalNotificationsCount, battery.hasBattery, battery.percent, battery.isCharging]);
 
   useEffect(() => {
     if (!safeTabs.some((t) => t.id === activeTab)) {
@@ -503,7 +538,7 @@ export function Pill() {
       if (isExpanded) goToTab(-1);
     },
     onLongPress: () => {
-      if (!isExpanded && (isHovering || isIdle)) {
+      if (!isExpanded && !isDraggingPillRef.current && (isHovering || isIdle)) {
         handleClick();
       }
     },
@@ -590,62 +625,240 @@ export function Pill() {
       hasMedia: showMediaInIdle,
       hasBattery: showBatteryInIdle,
       hasNotifications: hasNotificationBadge,
+      is12hClock: use12hClock,
     });
     width.set(target.width);
     height.set(target.height);
     borderRadiusBottom.set(target.borderRadius);
     borderRadiusTop.set(isNotch ? 0 : target.borderRadius);
     shadowOpacity.set(target.shadow);
-  }, [isBooting, visualState, isNotch, showMediaInIdle, showBatteryInIdle, hasNotificationBadge, width, height, borderRadiusTop, borderRadiusBottom, shadowOpacity]);
+  }, [isBooting, visualState, isNotch, showMediaInIdle, showBatteryInIdle, hasNotificationBadge, use12hClock, width, height, borderRadiusTop, borderRadiusBottom, shadowOpacity]);
 
-  // Keep window always receiving clicks so the pill is clickable.
-  // (Enabling click-through when idle would block mouseenter, so we'd never get hover/click.)
+  // Keep window receiving clicks normally, and switch to click-through while tucked for 5s.
   useEffect(() => {
-    const setClickThrough = async (ignore: boolean) => {
+    let active = true;
+    const applyClickThrough = async (ignore: boolean) => {
       const ok = await tauriInvoke("set_click_through", { ignore });
-      if (ok === null) {
+      if (active && ok === null) {
         console.error("Failed to set click through");
       }
     };
-    setClickThrough(false);
+    applyClickThrough(isTucked);
+    return () => {
+      active = false;
+    };
+  }, [isTucked]);
+
+  useEffect(() => {
+    return () => {
+      if (tuckTimerRef.current) {
+        clearTimeout(tuckTimerRef.current);
+      }
+      void tauriInvoke("set_click_through", { ignore: false });
+    };
   }, []);
 
-  // Resize and re-center window when expanded or when notification/transfer toast is showing (so toast isn't clipped)
-  const showNotificationToast =
+  const tuckForFiveSeconds = useCallback(() => {
+    if (isExpanded) {
+      handleClickOutside();
+    }
+    setIsTucked(true);
+    if (tuckTimerRef.current) {
+      clearTimeout(tuckTimerRef.current);
+    }
+    tuckTimerRef.current = setTimeout(() => {
+      tuckTimerRef.current = null;
+      setIsTucked(false);
+    }, 5000);
+  }, [handleClickOutside, isExpanded]);
+
+  const resolveLayoutXRatio = useCallback(() => {
+    const layout = appSettings.layout;
+    if (layout.position_anchor === "left") return 0.14;
+    if (layout.position_anchor === "right") return 0.86;
+    if (layout.position_anchor === "custom") return Math.max(0, Math.min(1, layout.position_x_ratio));
+    return 0.5;
+  }, [appSettings.layout]);
+
+  const handleIdleDragPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (isExpanded || isTucked || e.button !== 0) return;
+
+      const startScreenX = e.screenX;
+      let basePhysicalX: number | null = null;
+      let scaleFactor = 1;
+      let latestScreenX = startScreenX;
+      let hasDragged = false;
+      let rafId: number | null = null;
+      let lastResult: { monitorName: string | null; xRatio: number } | null = null;
+      let finished = false;
+
+      void tauriInvoke<{ startX: number; y: number; width: number; scaleFactor: number }>(
+        "get_pill_drag_bounds"
+      ).then((bounds) => {
+        if (finished || !bounds) return;
+        basePhysicalX = bounds.startX;
+        scaleFactor = bounds.scaleFactor || 1;
+        if (hasDragged) {
+          const targetX = Math.round(basePhysicalX + (latestScreenX - startScreenX) * scaleFactor);
+          void tauriInvoke<{ monitorName: string | null; xRatio: number }>("move_pill_x", {
+            physicalX: targetX,
+          }).then((res) => {
+            if (res) lastResult = res;
+          });
+        }
+      });
+
+      const flushMove = () => {
+        rafId = null;
+        if (finished || basePhysicalX === null) return;
+        const targetX = Math.round(basePhysicalX + (latestScreenX - startScreenX) * scaleFactor);
+        void tauriInvoke<{ monitorName: string | null; xRatio: number }>("move_pill_x", {
+          physicalX: targetX,
+        }).then((res) => {
+          if (res) lastResult = res;
+        });
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        latestScreenX = ev.screenX;
+        const dx = ev.screenX - startScreenX;
+        if (!hasDragged && Math.abs(dx) >= 6) {
+          hasDragged = true;
+          isDraggingPillRef.current = true;
+          setIsDraggingPill(true);
+        }
+        if (hasDragged && basePhysicalX !== null && rafId === null) {
+          rafId = window.requestAnimationFrame(flushMove);
+        }
+      };
+
+      const cleanup = () => {
+        finished = true;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        cleanup();
+        if (!hasDragged) return;
+
+        isDraggingPillRef.current = false;
+        setIsDraggingPill(false);
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 140);
+
+        const persistPosition = (res: { monitorName: string | null; xRatio: number } | null) => {
+          if (!res) return;
+          void updateSettings({
+            layout: {
+              position_anchor: "custom",
+              position_x_ratio: Number(res.xRatio.toFixed(4)),
+              monitor_name: res.monitorName ?? null,
+            },
+          });
+        };
+
+        if (basePhysicalX !== null) {
+          const finalX = Math.round(basePhysicalX + (ev.screenX - startScreenX) * scaleFactor);
+          void tauriInvoke<{ monitorName: string | null; xRatio: number }>("move_pill_x", {
+            physicalX: finalX,
+          }).then((res) => persistPosition(res ?? lastResult));
+        } else {
+          persistPosition(lastResult);
+        }
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    },
+    [isExpanded, isTucked, updateSettings]
+  );
+
+  // Resize and position window when expanded or when call/notification/transfer toast is showing
+  // Mutually exclude collapsed banners by priority: activeCall > notification > transfer
+  const hasActiveCallBanner = !isExpanded && !!bifrost.snapshot.activeCall;
+  const hasNotificationBanner =
     !isExpanded &&
-    !bifrost.snapshot.activeCall &&
+    !hasActiveCallBanner &&
     (((notificationPhase === "incoming" || notificationPhase === "absorbing") && !!latestNotification) ||
       !!bifrost.latestPhoneNotification);
-  const showTransferToast = !isExpanded && !bifrost.snapshot.activeCall && !!bifrost.latestTransfer;
-  const showCollapsedToast = showNotificationToast || showTransferToast;
-  // Compute actual idle pill width based on active indicators (matches getPillTargetStyle logic)
+  const hasTransferBanner =
+    !isExpanded &&
+    !hasActiveCallBanner &&
+    !hasNotificationBanner &&
+    !!bifrost.latestTransfer;
+  const showCollapsedToast = hasActiveCallBanner || hasNotificationBanner || hasTransferBanner;
+  const showRecentAppsDock =
+    isHovering &&
+    !isExpanded &&
+    !isTucked &&
+    !isDraggingPill &&
+    !showCollapsedToast &&
+    recentApps.length > 0;
+  // Compute actual collapsed/hover pill width based on active indicators (matches getPillTargetStyle logic)
   const idlePillWidth = isExpanded
     ? pillDimensions.expanded.width
-    : getPillTargetStyle("idle", {
+    : getPillTargetStyle(isHovering ? "hover" : "idle", {
         hasMedia: showMediaInIdle,
         hasBattery: showBatteryInIdle,
         hasNotifications: hasNotificationBadge,
+        is12hClock: use12hClock,
       }).width;
   useEffect(() => {
+    if (isDraggingPill) return;
     const resizeAndCenter = async () => {
       const pillWidth = isExpanded ? pillDimensions.expanded.width : idlePillWidth;
       const pillHeight = isExpanded ? pillDimensions.expanded.height : pillDimensions.idle.height;
       // Toast is 300-380px wide, so the window must be wide enough to contain it
       const w = showCollapsedToast
         ? Math.max(pillWidth + 60, 420)
-        : pillWidth + 60;
+        : showRecentAppsDock
+          ? Math.max(pillWidth + 60, 260)
+          : pillWidth + 60;
       // Toast needs: 10px gap + ~120px toast height + 20px breathing room = ~150px below pill
-      // When collapsed with no toast, use exact pill dimensions to avoid blocking clicks below
-      const extraHeight = isExpanded ? 100 : (showCollapsedToast ? 160 : 0);
+      // Recent apps dock needs ~56px below the hovered pill so all 5 icons are clickable
+      // When collapsed with no popup, use exact pill dimensions to avoid blocking clicks below
+      const extraHeight = isExpanded
+        ? 100
+        : hasActiveCallBanner
+          ? 180
+          : showCollapsedToast
+            ? 160
+            : showRecentAppsDock
+              ? 56
+              : 0;
       const h = pillHeight + extraHeight;
-      const ok = await tauriInvoke("resize_and_center", { width: w, height: h });
+      const ok = await tauriInvoke("resize_and_center", {
+        width: w,
+        height: h,
+        monitorName: appSettings.layout.monitor_name,
+        xRatio: resolveLayoutXRatio(),
+      });
       if (ok === null) {
         console.error("Failed to resize/position window");
       }
     };
 
     resizeAndCenter();
-  }, [isExpanded, showCollapsedToast, idlePillWidth]);
+  }, [
+    isExpanded,
+    isHovering,
+    hasActiveCallBanner,
+    showCollapsedToast,
+    showRecentAppsDock,
+    idlePillWidth,
+    isDraggingPill,
+    appSettings.layout.monitor_name,
+    resolveLayoutXRatio,
+  ]);
 
   // Focus trap for expanded state
   useEffect(() => {
@@ -941,24 +1154,49 @@ export function Pill() {
         WebkitBackdropFilter: backdropFilter,
         boxShadow,
         overflow: "visible",
+        pointerEvents: isTucked ? "none" : "auto",
         background: isBooting && bootPhase === "dot"
           ? "radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(200,200,200,0.6) 100%)"
           : `linear-gradient(135deg, var(--bifrost-surface-primary) 0%, var(--bifrost-surface-secondary) 60%, rgba(15, 15, 18, 0.95) 100%)`,
         border: `1px solid ${themeTokens.borderColor}`,
       }}
-      initial={{ opacity: 0, scale: 0 }}
+      initial={{ opacity: 0, scale: 0, y: 0 }}
       animate={{ 
-        opacity: 1, 
+        opacity: isTucked ? 0 : 1, 
         scale: 1,
+        y: isTucked ? -44 : 0,
       }}
       transition={reducedMotion ? { duration: 0.1, ease: "easeOut" } : springConfig.bouncy}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onPointerDown={gestureHandlers.onPointerDown}
+      onMouseEnter={() => {
+        void refreshRecentApps();
+        handleMouseEnter();
+      }}
+      onMouseLeave={() => {
+        if (isDraggingPillRef.current) return;
+        handleMouseLeave();
+      }}
+      onPointerDown={(e) => {
+        gestureHandlers.onPointerDown(e);
+        handleIdleDragPointerDown(e);
+      }}
       onPointerMove={gestureHandlers.onPointerMove}
       onPointerUp={gestureHandlers.onPointerUp}
-      onContextMenu={gestureHandlers.onContextMenu}
+      onContextMenu={(e) => {
+        if (!isExpanded) {
+          e.preventDefault();
+          tuckForFiveSeconds();
+          return;
+        }
+        gestureHandlers.onContextMenu(e);
+      }}
+      onClickCapture={(e) => {
+        if (suppressNextClickRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onClick={() => {
+        if (suppressNextClickRef.current) return;
         handleClick();
         triggerActivity(); // Mark user as active
       }}
@@ -1001,13 +1239,15 @@ export function Pill() {
         }}
       />
 
-      {/* Timer progress ring around pill (when timer active in idle/hover) */}
-      {showTimerInIdle && (
-        <TimerMiniProgress 
-          progress={timerProgress} 
+      {/* Timer progress ring around outer border (idle, hover, and expanded across Island & Notch) */}
+      {hasTimerActive && (
+        <TimerMiniProgress
+          progress={timerProgress}
           width={width}
           height={height}
+          borderRadius={borderRadiusBottom}
           isNotch={isNotch}
+          isPaused={timer.isPaused}
           accentColor={effectiveAccentColor}
         />
       )}
@@ -1018,7 +1258,7 @@ export function Pill() {
       )}
 
       {/* Incoming/Active Phone Call Dynamic Island Banner */}
-      {!isExpanded && bifrost.snapshot.activeCall && (
+      {hasActiveCallBanner && bifrost.snapshot.activeCall && (
         <div
           className="absolute left-1/2 -translate-x-1/2 z-[105] w-[360px] rounded-xl border border-cyan-400/40 bg-[#09090B]/95 p-3 shadow-xl"
           style={{ top: "calc(100% + 10px)" }}
@@ -1135,7 +1375,7 @@ export function Pill() {
       )}
 
       {/* Notification toast (appears BELOW pill, supports PC + Phone unified queue). */}
-      {!isExpanded && !bifrost.snapshot.activeCall && ((notificationPhase === "incoming" || notificationPhase === "absorbing") && latestNotification || bifrost.latestPhoneNotification) && (
+      {hasNotificationBanner && (
         <div
           className="absolute left-1/2 -translate-x-1/2 z-[100]"
           style={{ top: "calc(100% + 10px)" }}
@@ -1198,7 +1438,7 @@ export function Pill() {
       )}
 
       {/* Push-only File Transfer Toast (Send to Phone / Incoming from Phone) */}
-      {!isExpanded && !bifrost.snapshot.activeCall && bifrost.latestTransfer && (
+      {hasTransferBanner && bifrost.latestTransfer && (
         <div
           onClick={() => clearLatestTransfer()}
           title="Click to dismiss"
@@ -1248,6 +1488,50 @@ export function Pill() {
           </div>
         </div>
       )}
+
+      {/* Recent 5 apps quick-switch dock on hover (hover-bridged inside container) */}
+      <AnimatePresence>
+        {showRecentAppsDock && (
+          <motion.div
+            key="recent-apps-dock"
+            className="absolute left-1/2 -translate-x-1/2 top-full pt-1.5 z-[90]"
+            initial={{ opacity: 0, y: -4, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            transition={{ duration: reducedMotion ? 0.08 : 0.14 }}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#09090B]/95 border border-white/15 shadow-lg">
+              {recentApps.map((app) => (
+                <button
+                  key={app.id}
+                  type="button"
+                  title={`${app.name}${app.title ? ` — ${app.title}` : ""}`}
+                  aria-label={`Switch to ${app.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void focusRecentApp(app);
+                    handleMouseLeave();
+                  }}
+                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/20 border border-white/10 hover:border-white/25 flex items-center justify-center transition-all hover:scale-105 active:scale-95 flex-shrink-0"
+                >
+                  {app.iconDataUrl ? (
+                    <img
+                      src={app.iconDataUrl}
+                      alt={app.name}
+                      className="w-4 h-4 object-contain pointer-events-none select-none"
+                      draggable={false}
+                    />
+                  ) : (
+                    <AppWindow className="w-4 h-4 text-white/80" strokeWidth={1.75} />
+                  )}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Idle/Hover Content */}
       {!isBooting && !isExpanded && (
@@ -1362,6 +1646,11 @@ export function Pill() {
                       <span style={{ color: "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>
                         {time.slice(1)}
                       </span>
+                      {timePeriod && (
+                        <span className="text-[8px] font-semibold tracking-wide text-white/65 ml-0.5 self-center">
+                          {timePeriod}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span style={{ color: "#ffffff" }}>{time}</span>
@@ -1395,11 +1684,15 @@ export function Pill() {
               )}
             </AnimatePresence>
             <AnimatePresence mode="wait">
-              {hasNotificationBadge && notifications.length > 0 && (
+              {hasNotificationBadge && totalNotificationsCount > 0 && (
                 <NotificationIndicator
                   key="notification-badge"
-                  count={notifications.length}
-                  appName={notifications[0]?.appName || "App"}
+                  count={totalNotificationsCount}
+                  appName={
+                    notifications[0]?.appName ||
+                    bifrost.snapshot.phoneNotifications[0]?.appName ||
+                    "Phone"
+                  }
                   isNew={isNewNotification}
                   layoutId={undefined}
                 />
@@ -1437,12 +1730,24 @@ export function Pill() {
                 <span className="text-white font-display text-pill-md font-semibold tracking-wider">BIFROST</span>
               </div>
 
-              <span
-                className="text-pill-md font-medium text-white tabular-nums"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {time}:{seconds}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={tuckForFiveSeconds}
+                  title="Tuck island for 5s to click behind it"
+                  aria-label="Tuck island for 5 seconds"
+                  className="w-5 h-5 rounded-md bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white flex items-center justify-center transition-colors"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+                <span
+                  className="text-pill-md font-medium text-white tabular-nums"
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {time}:{seconds}
+                  {timePeriod ? ` ${timePeriod}` : ""}
+                </span>
+              </div>
             </div>
 
             {/* Tab Navigation */}
@@ -1605,13 +1910,21 @@ export function Pill() {
                               History
                             </button>
                           </div>
-                          {(notificationsView === "live" ? notifications.length : notificationHistory.length) > 0 && (
+                          {(notificationsView === "live"
+                            ? notifications.length +
+                              bifrost.snapshot.phoneNotifications.filter((pn) => !pn.ongoing).length
+                            : notificationHistory.length) > 0 && (
                           <motion.button
                             type="button"
                             className="px-2 py-0.5 rounded text-[10px] bg-white/10 text-white/70 hover:text-white/90 hover:bg-white/15 transition-colors"
                             onClick={() => {
                               if (notificationsView === "live") {
                                 notifications.slice(0, 30).forEach((n) => dismissNotification(n.id));
+                                bifrost.snapshot.phoneNotifications
+                                  .filter((pn) => !pn.ongoing)
+                                  .forEach((pn) => {
+                                    void bifrost.dismissPhoneNotification(pn.deviceId, pn.key);
+                                  });
                               } else {
                                 clearNotificationHistory();
                               }
@@ -1854,9 +2167,11 @@ export function Pill() {
                   >
                     <ClipboardModule
                       items={clipboardVault.items}
+                      peers={bifrost.snapshot.peers}
                       syncEnabled={clipboardVault.syncEnabled}
                       query={clipboardVault.query}
                       statusMessage={clipboardVault.statusMessage}
+                      statusIsError={clipboardVault.statusIsError}
                       onQueryChange={clipboardVault.setQuery}
                       onToggleSync={clipboardVault.toggleSync}
                       onCopyItem={clipboardVault.copyItem}
@@ -1933,8 +2248,16 @@ export function Pill() {
                           "fullscreen visibility toggle"
                         )
                       }
+                      timeFormat={appSettings.behavior.time_format}
+                      onTimeFormatChange={(format) =>
+                        fireAndForget(
+                          updateSettings({ behavior: { time_format: format } }),
+                          "time format toggle"
+                        )
+                      }
                       layoutSettings={appSettings.layout}
                       onLayoutChange={(layoutPatch) => fireAndForget(updateSettings({ layout: layoutPatch }), "layout change")}
+                      onTuckIsland={tuckForFiveSeconds}
                       appearance={appearance}
                       motionSettings={{
                         animationSpeed: appSettings.motion.animation_speed,
@@ -2015,6 +2338,16 @@ export function Pill() {
               }}
             >
               {isExpanded ? "Collapse" : "Expand"}
+            </button>
+            <button
+              type="button"
+              className="w-full text-left text-[11px] text-white/85 px-2 py-1 rounded hover:bg-white/10"
+              onClick={() => {
+                tuckForFiveSeconds();
+                closeContextMenu();
+              }}
+            >
+              Tuck away (5s)
             </button>
             <button
               type="button"

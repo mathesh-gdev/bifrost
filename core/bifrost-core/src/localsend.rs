@@ -407,6 +407,7 @@ impl LocalSendState {
     }
 
     /// This device's LocalSend certificate fingerprint.
+    #[allow(dead_code)]
     pub(crate) fn fingerprint(&self) -> &str {
         &self.identity.fingerprint
     }

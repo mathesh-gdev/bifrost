@@ -20,4 +20,4 @@ npm run tauri build  # Produce Windows installers/executable
 
 ## License
 
-Licensed under the [MIT License](LICENSE), adapted from BIFROST (`warpirate/bifrost-dynamic-island-for-windows`).
+Licensed under the [MIT License](LICENSE). Maintained by Bifrost contributors.

@@ -155,6 +155,7 @@ pub struct OutgoingFile {
 
 /// The files to send for paths the user picked: files as they are, and
 /// folders with everything in them (empty folders and links aside).
+#[cfg(test)]
 pub fn outgoing_paths(paths: &[PathBuf]) -> Result<Vec<OutgoingFile>> {
     let mut out = Vec::new();
     for path in paths {
@@ -175,6 +176,7 @@ pub fn outgoing_paths(paths: &[PathBuf]) -> Result<Vec<OutgoingFile>> {
     Ok(out)
 }
 
+#[cfg(test)]
 fn add_folder(dir: &Path, folder: &str, depth: usize, out: &mut Vec<OutgoingFile>) -> Result<()> {
     if depth > files::MAX_FOLDER_DEPTH || folder.len() > files::MAX_FOLDER_BYTES {
         return Err(Error::TooLarge);
@@ -357,6 +359,7 @@ static QUIET_TRANSFERS: std::sync::Mutex<Option<std::collections::HashMap<String
 /// Marks an incoming transfer as quiet: it's saved like any other, but leaves
 /// nothing in the Timeline. An entry already
 /// recorded for it (the transfer finished before this) is removed.
+#[allow(dead_code)]
 pub(crate) fn mark_quiet_transfer(shared: &Shared, transfer_id: &str) {
     let now = Instant::now();
     {
@@ -1013,6 +1016,7 @@ pub(crate) async fn deliver_queued_files(
     shared.unregister_transfer(&item.id);
 }
 
+#[allow(dead_code)]
 async fn send_inner(
     shared: &Arc<Shared>,
     peer: DeviceId,
@@ -1146,6 +1150,7 @@ async fn send_inner(
 
 enum OutgoingDataSource {
     Path(PathBuf),
+    #[allow(dead_code)]
     File(tokio::fs::File),
 }
 
@@ -1163,6 +1168,7 @@ enum Attempt {
     Retry,
 }
 
+#[allow(dead_code)]
 async fn send_until_done(
     reporter: &mut Reporter,
     mut files: Vec<(FileEntry, OutgoingDataSource)>,

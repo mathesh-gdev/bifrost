@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 import type { SystemNotification } from "../../../hooks/useNotifications";
 import { notificationAnimations, microInteractions, PILL_DURATION_FAST, gpuLayerHints, prefersReducedMotion } from "../animations";
 
@@ -171,6 +171,21 @@ export function NotificationToast({
   phase = "incoming",
 }: NotificationToastProps) {
   const shouldShow = notification && (phase === "incoming" || phase === "absorbing");
+  const [hovered, setHovered] = useState(false);
+  const [replyActive, setReplyActive] = useState(false);
+
+  useEffect(() => {
+    if (!shouldShow) {
+      setHovered(false);
+      setReplyActive(false);
+      onHoverChange?.(false);
+      return;
+    }
+    onHoverChange?.(hovered || replyActive);
+    return () => {
+      onHoverChange?.(false);
+    };
+  }, [shouldShow, hovered, replyActive, onHoverChange]);
 
   return (
     <AnimatePresence mode="popLayout">
@@ -178,8 +193,8 @@ export function NotificationToast({
         <motion.div
           layoutId="notification-badge"
           className="z-50 overflow-visible"
-          onMouseEnter={() => onHoverChange?.(true)}
-          onMouseLeave={() => onHoverChange?.(false)}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
           initial={{ y: 30, opacity: 0, scale: 0.85 }}
           animate={
             phase === "absorbing"
@@ -203,7 +218,7 @@ export function NotificationToast({
             source={source}
             phoneActions={phoneActions}
             onPhoneAction={onPhoneAction}
-            onHoverChange={onHoverChange}
+            onReplyActiveChange={setReplyActive}
             phase={phase}
             onDismiss={onDismiss}
             onActivate={onActivate}
@@ -220,7 +235,7 @@ function ToastCard({
   source,
   phoneActions = [],
   onPhoneAction,
-  onHoverChange,
+  onReplyActiveChange,
   phase,
   onDismiss,
   onActivate,
@@ -229,15 +244,26 @@ function ToastCard({
   source: "PC" | "Phone";
   phoneActions?: PhoneActionOption[];
   onPhoneAction?: (actionId: string, reply?: string) => Promise<boolean>;
-  onHoverChange?: (hovered: boolean) => void;
+  onReplyActiveChange?: (active: boolean) => void;
   phase: NotificationPhase;
   onDismiss: () => void;
   onActivate?: (id: number) => void;
 }) {
   const accent = getAppAccentColor(notification.appName);
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyFocused, setReplyFocused] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    onReplyActiveChange?.(replyOpenId !== null || replyFocused);
+  }, [replyOpenId, replyFocused, onReplyActiveChange]);
+
+  useEffect(() => {
+    return () => {
+      onReplyActiveChange?.(false);
+    };
+  }, [onReplyActiveChange]);
 
   const submitReply = async (actionId: string) => {
     const trimmed = replyText.trim();
@@ -422,8 +448,9 @@ function ToastCard({
                     type="text"
                     autoFocus
                     value={replyText}
+                    onFocus={() => setReplyFocused(true)}
+                    onBlur={() => setReplyFocused(false)}
                     onChange={(e) => {
-                      onHoverChange?.(true);
                       setReplyText(e.target.value);
                     }}
                     onKeyDown={(e) => {

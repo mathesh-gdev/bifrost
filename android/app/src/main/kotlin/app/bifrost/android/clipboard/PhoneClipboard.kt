@@ -9,10 +9,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The phone's clipboard. Android lets an app read it only while that app
@@ -28,10 +32,13 @@ object PhoneClipboard {
     private const val IMAGE_DIR = "clipboard"
 
     @Volatile private var appContext: Context? = null
+    @Volatile private var cachedManager: ClipboardManager? = null
     @Volatile private var lastWrittenText: String? = null
     @Volatile private var lastWrittenHtml: String? = null
     @Volatile private var lastWrittenUri: Uri? = null
     @Volatile private var lastWrittenAtMs: Long = 0L
+    @Volatile private var lastIncomingTextPreview: String? = null
+    @Volatile private var lastWriteWasSensitive: Boolean = false
     private const val ECHO_WINDOW_MS = 6_000L
 
     private const val PREFS = "clipboard"
@@ -41,7 +48,21 @@ object PhoneClipboard {
     private fun normalizeClipText(s: String): String = s.replace("\r\n", "\n").replace('\r', '\n')
 
     fun init(context: Context) {
-        appContext = context.applicationContext
+        val app = context.applicationContext
+        appContext = app
+        if (cachedManager == null) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                cachedManager = runCatching { app.getSystemService(ClipboardManager::class.java) }.getOrNull()
+            } else {
+                runCatching {
+                    Handler(Looper.getMainLooper()).post {
+                        if (cachedManager == null) {
+                            cachedManager = runCatching { app.getSystemService(ClipboardManager::class.java) }.getOrNull()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     sealed interface Read {
@@ -64,8 +85,11 @@ object PhoneClipboard {
         data object Unreadable : ImageResult
     }
 
-    /** Returns the most recent text written to the clipboard (e.g. synced from a PC). */
-    fun lastWrittenPreview(): String? = lastWrittenText
+    /** Returns the most recent plain text written from a PC (never sensitive text or URIs). */
+    fun lastWrittenPreview(): String? = lastIncomingTextPreview
+
+    /** True when the most recent clipboard write from a PC was marked sensitive. */
+    fun wasLastWriteSensitive(): Boolean = lastWriteWasSensitive
 
     /** True when `(text, html)` was written to the phone clipboard by Bifrost itself within the last few seconds. */
     fun isRecentEcho(text: String, html: String? = null): Boolean {
@@ -88,6 +112,7 @@ object PhoneClipboard {
         lastWrittenText = text
         lastWrittenHtml = html?.takeIf(String::isNotBlank)
         lastWrittenAtMs = android.os.SystemClock.elapsedRealtime()
+        lastWriteWasSensitive = false
     }
 
     internal sealed interface ItemChoice<out U> {
@@ -264,6 +289,8 @@ object PhoneClipboard {
     /** A password from a PC: marked sensitive, so Android hides it and keyboards don't keep it. */
     fun writeSensitive(context: Context, text: String): Boolean = runCatching {
         appContext = context.applicationContext
+        lastIncomingTextPreview = null
+        lastWriteWasSensitive = true
         val mgr = manager(context) ?: return false
         lastWrittenText = text
         lastWrittenHtml = null
@@ -305,6 +332,8 @@ object PhoneClipboard {
         appContext = context.applicationContext
         val cleanHtml = html?.takeIf(String::isNotBlank)
         if (isRecentEcho(text) && (cleanHtml == null || cleanHtml == lastWrittenHtml)) {
+            lastIncomingTextPreview = text
+            lastWriteWasSensitive = false
             return@runCatching true
         }
         val mgr = manager(context) ?: return false
@@ -315,6 +344,8 @@ object PhoneClipboard {
         lastWrittenHtml = cleanHtml
         lastWrittenUri = null
         lastWrittenAtMs = android.os.SystemClock.elapsedRealtime()
+        lastIncomingTextPreview = text
+        lastWriteWasSensitive = false
         if (existingText != null && normalizeClipText(existingText) == normalizeClipText(text) && cleanHtml == null) {
             return@runCatching true
         }
@@ -354,6 +385,8 @@ object PhoneClipboard {
         lastWrittenText = uri.toString()
         lastWrittenHtml = null
         lastWrittenAtMs = android.os.SystemClock.elapsedRealtime()
+        lastIncomingTextPreview = null
+        lastWriteWasSensitive = false
         val clip = ClipData.newUri(context.contentResolver, "Bifrost", uri)
         manager(context)?.setPrimaryClip(clip) != null
     }.getOrElse {
@@ -372,6 +405,8 @@ object PhoneClipboard {
         lastWrittenText = uri.toString()
         lastWrittenHtml = null
         lastWrittenAtMs = android.os.SystemClock.elapsedRealtime()
+        lastIncomingTextPreview = null
+        lastWriteWasSensitive = false
         val mgr = manager(context) ?: return false
         val clip = ClipData.newUri(context.contentResolver, label.ifBlank { "Bifrost file" }, uri)
         mgr.setPrimaryClip(clip)
@@ -387,7 +422,35 @@ object PhoneClipboard {
         return setFileUri(ctx, uri, label)
     }
 
-    private fun manager(context: Context) = context.getSystemService(ClipboardManager::class.java)
+    private fun manager(context: Context): ClipboardManager? {
+        cachedManager?.let { return it }
+        val app = context.applicationContext
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return runCatching { app.getSystemService(ClipboardManager::class.java) }.getOrNull()
+                ?.also { cachedManager = it }
+        }
+        val holder = arrayOfNulls<ClipboardManager>(1)
+        val latch = CountDownLatch(1)
+        val posted = runCatching {
+            Handler(Looper.getMainLooper()).post {
+                holder[0] = runCatching { app.getSystemService(ClipboardManager::class.java) }.getOrNull()
+                latch.countDown()
+            }
+        }.getOrDefault(false)
+        if (posted) {
+            runCatching { latch.await(500, TimeUnit.MILLISECONDS) }
+            holder[0]?.let {
+                cachedManager = it
+                return it
+            }
+        }
+        return if (Looper.myLooper() != null) {
+            runCatching { app.getSystemService(ClipboardManager::class.java) }.getOrNull()
+                ?.also { cachedManager = it }
+        } else {
+            null
+        }
+    }
 
     private fun ClipDescription.isSensitive(): Boolean {
         val key = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

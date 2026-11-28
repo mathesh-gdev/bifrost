@@ -118,7 +118,9 @@ interface TimerMiniProgressProps {
   progress: number; // 0-1
   width: MotionValue<number>;
   height: MotionValue<number>;
+  borderRadius?: MotionValue<number>;
   isNotch?: boolean;
+  isPaused?: boolean;
   accentColor?: string;
 }
 
@@ -126,42 +128,72 @@ export function TimerMiniProgress({
   progress,
   width,
   height,
+  borderRadius,
   isNotch = false,
+  isPaused = false,
   accentColor,
 }: TimerMiniProgressProps) {
-  const strokeColor = accentColor ?? "var(--bifrost-accent, #22D3EE)";
+  const strokeColor = isPaused
+    ? "#f59e0b"
+    : accentColor ?? "var(--bifrost-accent, #22D3EE)";
   const strokeWidth = 2;
   const padding = 1;
+  const fallbackRadius = useTransform(height, (h) => Math.max(0, h / 2 - padding));
+  const activeRadiusSource = borderRadius ?? fallbackRadius;
 
   // Derive dimensions and perimeter cleanly for both Notch (flat top, rounded bottom)
-  // and Island (all 4 corners rounded) modes.
+  // and Island (all 4 corners rounded) across idle, hover, AND expanded dimensions.
   const rectWidth = useTransform(width, (w) => Math.max(0, w - 2 * padding));
   const rectHeight = useTransform(height, (h) => Math.max(0, h - 2 * padding));
-  const rx = useTransform(height, (h) => Math.max(0, h / 2 - padding));
-  const notchPath = useTransform([width, height], ([w, h]: (number | undefined)[]) => {
-    const wNum = typeof w === "number" ? w : 0;
-    const hNum = typeof h === "number" ? h : 0;
-    if (wNum <= 2 * padding || hNum <= 2 * padding) return "";
-    const x0 = padding;
-    const y0 = padding;
-    const x1 = wNum - padding;
-    const y1 = hNum - padding;
-    const r = Math.max(0, Math.min(hNum / 2 - padding, (x1 - x0) / 2, (y1 - y0) - 1));
-    return `M ${x0},${y0} L ${x0},${y1 - r} A ${r},${r} 0 0 0 ${x0 + r},${y1} L ${x1 - r},${y1} A ${r},${r} 0 0 0 ${x1},${y1 - r} L ${x1},${y0} Z`;
-  });
-  const perimeter = useTransform([width, height], ([w, h]: (number | undefined)[]) => {
-    const widthNum = typeof w === "number" ? w : 0;
-    const heightNum = typeof h === "number" ? h : 0;
-    const innerW = Math.max(0, widthNum - 2 * padding);
-    const innerH = Math.max(0, heightNum - 2 * padding);
-    const r = Math.max(0, Math.min(heightNum / 2 - padding, innerW / 2));
-    if (isNotch) {
-      return 2 * innerW + 2 * innerH - 4 * r + Math.PI * r;
+  const rx = useTransform(
+    [width, height, activeRadiusSource],
+    ([w, h, br]: (number | undefined)[]) => {
+      const innerW = Math.max(0, (typeof w === "number" ? w : 0) - 2 * padding);
+      const innerH = Math.max(0, (typeof h === "number" ? h : 0) - 2 * padding);
+      const radiusNum = typeof br === "number" ? br : 18;
+      return Math.max(0, Math.min(radiusNum - padding, innerW / 2, innerH / 2));
     }
-    const straight = 2 * Math.max(0, widthNum - 2 * r) + 2 * Math.max(0, heightNum - 2 * r);
-    const curved = 2 * Math.PI * r;
-    return straight + curved;
-  });
+  );
+  const notchPath = useTransform(
+    [width, height, activeRadiusSource],
+    ([w, h, br]: (number | undefined)[]) => {
+      const wNum = typeof w === "number" ? w : 0;
+      const hNum = typeof h === "number" ? h : 0;
+      if (wNum <= 2 * padding || hNum <= 2 * padding) return "";
+      const x0 = padding;
+      const y0 = padding;
+      const x1 = wNum - padding;
+      const y1 = hNum - padding;
+      const innerW = x1 - x0;
+      const innerH = y1 - y0;
+      const radiusNum = typeof br === "number" ? br : 18;
+      const r = Math.max(
+        0,
+        Math.min(radiusNum - padding, innerW / 2, innerH - 1)
+      );
+      return `M ${x0},${y0} L ${x0},${y1 - r} A ${r},${r} 0 0 0 ${x0 + r},${y1} L ${x1 - r},${y1} A ${r},${r} 0 0 0 ${x1},${y1 - r} L ${x1},${y0} Z`;
+    }
+  );
+  const perimeter = useTransform(
+    [width, height, activeRadiusSource],
+    ([w, h, br]: (number | undefined)[]) => {
+      const widthNum = typeof w === "number" ? w : 0;
+      const heightNum = typeof h === "number" ? h : 0;
+      const innerW = Math.max(0, widthNum - 2 * padding);
+      const innerH = Math.max(0, heightNum - 2 * padding);
+      const radiusNum = typeof br === "number" ? br : 18;
+      const r = Math.max(
+        0,
+        Math.min(radiusNum - padding, innerW / 2, isNotch ? innerH - 1 : innerH / 2)
+      );
+      if (isNotch) {
+        return 2 * innerW + 2 * innerH - 4 * r + Math.PI * r;
+      }
+      const straight = 2 * Math.max(0, innerW - 2 * r) + 2 * Math.max(0, innerH - 2 * r);
+      const curved = 2 * Math.PI * r;
+      return straight + curved;
+    }
+  );
 
   // Progress as motion value so dashOffset updates when progress or perimeter changes
   const progressVal = useMotionValue(progress);
@@ -179,7 +211,7 @@ export function TimerMiniProgress({
 
   return (
     <motion.svg
-      className="absolute inset-0 pointer-events-none"
+      className="absolute inset-0 pointer-events-none z-20"
       style={{
         width,
         height,

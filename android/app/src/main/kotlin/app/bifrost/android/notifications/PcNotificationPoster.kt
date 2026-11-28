@@ -31,6 +31,7 @@ class PcNotificationPoster(context: Context) {
     private val manager: NotificationManager? =
         this.context.getSystemService(NotificationManager::class.java)
     private val activeKeysByDevice = ConcurrentHashMap<String, MutableSet<String>>()
+    private val activeDesktopIdsByDevice = ConcurrentHashMap<String, MutableSet<Int>>()
 
     init {
         val channel = NotificationChannel(
@@ -62,7 +63,8 @@ class PcNotificationPoster(context: Context) {
         val tapIntent = PendingIntent.getActivity(
             context,
             notificationId(deviceId, n.key),
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -107,7 +109,7 @@ class PcNotificationPoster(context: Context) {
                 ?.let(builder::setLargeIcon)
         }
 
-        nm.notify(notificationId(deviceId, n.key), builder.build())
+        runCatching { nm.notify(notificationId(deviceId, n.key), builder.build()) }
     }
 
     /** Posts a desktop notification (`desktop.notify`) sent from a paired PC. */
@@ -117,10 +119,13 @@ class PcNotificationPoster(context: Context) {
         val safeApp = appName.ifBlank { context.getString(R.string.your_pc) }
         val safeTitle = title.ifBlank { safeApp }
         val id = "$deviceId:desktop:$safeApp:$safeTitle:$body".hashCode()
+        val desktopIds = activeDesktopIdsByDevice.getOrPut(deviceId) { ConcurrentHashMap.newKeySet() }
+        desktopIds.add(id)
         val tapIntent = PendingIntent.getActivity(
             context,
             id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -135,19 +140,19 @@ class PcNotificationPoster(context: Context) {
         if (body.length > 48) {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
         }
-        nm.notify(id, builder.build())
+        runCatching { nm.notify(DESKTOP_TAG, id, builder.build()) }
     }
 
     fun cancel(deviceId: String, key: String) {
         activeKeysByDevice[deviceId]?.remove(key)
-        manager?.cancel(notificationId(deviceId, key))
+        runCatching { manager?.cancel(notificationId(deviceId, key)) }
     }
 
     fun reset(deviceId: String, items: List<MirroredNotification>, fromPeer: Boolean = false, deviceName: String = "") {
         val newKeys = items.map { it.key }.toSet()
         val previous = activeKeysByDevice[deviceId]?.toSet().orEmpty()
         for (removedKey in previous - newKeys) {
-            manager?.cancel(notificationId(deviceId, removedKey))
+            runCatching { manager?.cancel(notificationId(deviceId, removedKey)) }
         }
         // What the PC shows now replaces what was known; the rest is gone.
         activeKeysByDevice[deviceId]?.retainAll(newKeys)
@@ -157,9 +162,11 @@ class PcNotificationPoster(context: Context) {
     }
 
     fun cancelAll(deviceId: String) {
-        val keys = activeKeysByDevice.remove(deviceId) ?: return
-        for (key in keys) {
-            manager?.cancel(notificationId(deviceId, key))
+        activeKeysByDevice.remove(deviceId)?.forEach { key ->
+            runCatching { manager?.cancel(notificationId(deviceId, key)) }
+        }
+        activeDesktopIdsByDevice.remove(deviceId)?.forEach { id ->
+            runCatching { manager?.cancel(DESKTOP_TAG, id) }
         }
     }
 
@@ -177,6 +184,7 @@ class PcNotificationPoster(context: Context) {
     companion object {
         const val CHANNEL_ID = "pc_notifications"
         const val PEER_CHANNEL_ID = "peer_notifications"
+        private const val DESKTOP_TAG = "desktop"
     }
 
     /** The user dismissed a paired phone's or tablet's notification here: dismiss it there. */

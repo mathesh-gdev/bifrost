@@ -21,6 +21,7 @@ export interface BehaviorSettingsData {
   launch_at_startup: boolean;
   pause_other_sessions: boolean;
   show_in_fullscreen: boolean;
+  time_format: "12h" | "24h";
 }
 
 export interface TimerSettingsData {
@@ -44,6 +45,9 @@ export interface LayoutSettingsData {
     battery: boolean;
     notifications: boolean;
   };
+  position_anchor: "left" | "center" | "right" | "custom";
+  position_x_ratio: number;
+  monitor_name: string | null;
 }
 
 export interface AppSettings {
@@ -69,6 +73,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
     launch_at_startup: false,
     pause_other_sessions: false,
     show_in_fullscreen: false,
+    time_format: "24h",
   },
   timer: {
     last_custom_label: "",
@@ -90,6 +95,9 @@ export const SETTINGS_DEFAULTS: AppSettings = {
       battery: true,
       notifications: true,
     },
+    position_anchor: "center",
+    position_x_ratio: 0.5,
+    monitor_name: null,
   },
 };
 

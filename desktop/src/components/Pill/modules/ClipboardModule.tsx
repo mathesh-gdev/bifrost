@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ClipboardCopy,
   EyeOff,
@@ -8,17 +9,20 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
+import type { PeerSummary } from "../../../hooks/useBifrostLink";
 import type { ClipboardVaultItem } from "../../../hooks/useClipboardVault";
 
 interface ClipboardModuleProps {
   items: ClipboardVaultItem[];
+  peers: PeerSummary[];
   syncEnabled: boolean;
   query: string;
   statusMessage: string | null;
+  statusIsError?: boolean;
   onQueryChange: (q: string) => void;
   onToggleSync: () => void;
   onCopyItem: (id: string) => void;
-  onPushToPhone: (text: string) => void;
+  onPushToPhone: (text: string, peerId?: string | null) => void;
   onPinItem: (id: string, pinned: boolean) => void;
   onDeleteItem: (id: string) => void;
   onClearHistory: () => void;
@@ -26,9 +30,11 @@ interface ClipboardModuleProps {
 
 export function ClipboardModule({
   items,
+  peers,
   syncEnabled,
   query,
   statusMessage,
+  statusIsError = false,
   onQueryChange,
   onToggleSync,
   onCopyItem,
@@ -37,6 +43,14 @@ export function ClipboardModule({
   onDeleteItem,
   onClearHistory,
 }: ClipboardModuleProps) {
+  const [selectedPeerId, setSelectedPeerId] = useState<string>("");
+  const onlinePhones = peers.filter((p) => p.online);
+  const effectivePeerId = onlinePhones.some((p) => p.id === selectedPeerId)
+    ? selectedPeerId
+    : onlinePhones.length === 1
+      ? onlinePhones[0].id
+      : "";
+
   return (
     <div className="flex flex-col gap-2 text-zinc-100 h-full min-h-0">
       {/* Header + Privacy Toggle */}
@@ -99,8 +113,35 @@ export function ClipboardModule({
         />
       </div>
 
+      {onlinePhones.length > 0 && (
+        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-md border border-white/10 bg-[#121216]">
+          <span className="text-[10px] text-zinc-400">Push target</span>
+          <select
+            aria-label="Target phone for clipboard push"
+            value={effectivePeerId}
+            onChange={(e) => setSelectedPeerId(e.target.value)}
+            className="h-6 px-1.5 rounded bg-[#09090B] border border-white/10 text-[11px] text-zinc-100 focus:outline-none focus:border-cyan-400/50"
+          >
+            {onlinePhones.length > 1 && (
+              <option value="">All online phones ({onlinePhones.length})</option>
+            )}
+            {onlinePhones.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {statusMessage && (
-        <div className="px-2 py-1 rounded bg-cyan-400/15 border border-cyan-400/30 text-cyan-300 text-[10px]">
+        <div
+          className={`px-2 py-1 rounded border text-[10px] ${
+            statusIsError
+              ? "bg-red-500/10 border-red-500/30 text-red-300"
+              : "bg-cyan-400/15 border-cyan-400/30 text-cyan-300"
+          }`}
+        >
           {statusMessage}
         </div>
       )}
@@ -155,9 +196,13 @@ export function ClipboardModule({
                   {item.kind === "text" && item.text && (
                     <button
                       type="button"
-                      onClick={() => onPushToPhone(item.text)}
+                      onClick={() => onPushToPhone(item.text, effectivePeerId || null)}
                       className="p-1 rounded text-zinc-400 hover:text-cyan-300 hover:bg-white/10"
-                      title="Push to phone"
+                      title={
+                        effectivePeerId
+                          ? "Push to selected phone"
+                          : "Push to all online phones"
+                      }
                     >
                       <Send className="w-3 h-3" />
                     </button>

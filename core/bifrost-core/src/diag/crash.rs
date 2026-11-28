@@ -422,7 +422,7 @@ mod tests {
         // android/.../diag/CrashesTest.kt checks the same value.
         assert_eq!(
             signature(&["exception", "app.bifrost.android.Foo.bar", "java.lang.IllegalStateException"]),
-            "b3af6c6e31db"
+            "8b0c782e4c94"
         );
     }
 

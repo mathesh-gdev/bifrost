@@ -327,6 +327,7 @@ export function getPillTargetStyle(
     hasMedia?: boolean;
     hasBattery?: boolean;
     hasNotifications?: boolean;
+    is12hClock?: boolean;
   } = {}
 ): { width: number; height: number; borderRadius: number; blur: number; shadow: number } {
   if (state === "expanded") {
@@ -342,6 +343,7 @@ export function getPillTargetStyle(
   if (options.hasMedia) extraWidth += 32;
   if (options.hasBattery) extraWidth += isHover ? 40 : 28;
   if (options.hasNotifications) extraWidth += isHover ? 40 : 50;
+  if (options.is12hClock) extraWidth += 14;
   // When both battery and notifications share the right slot, reduce for shared gap space
   if (options.hasBattery && options.hasNotifications && !isHover) extraWidth -= 2;
 

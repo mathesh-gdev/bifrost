@@ -838,7 +838,7 @@ mod tests {
         let positives = [
             ("https://bifrost.app/docs?tab=1#top", "https://bifrost.app/docs?tab=1#top"),
             ("  http://example.com/path/to/page  ", "http://example.com/path/to/page"),
-            ("HTTPS://github.com/thtbee/bifrost", "https://github.com/thtbee/bifrost"),
+            ("HTTPS://github.com/mathesh-gdev/bifrost", "https://github.com/mathesh-gdev/bifrost"),
             (
                 "www.wikipedia.org/wiki/Rust_(programming_language)",
                 "https://www.wikipedia.org/wiki/Rust_(programming_language)",
@@ -895,7 +895,7 @@ mod tests {
 
         let negatives = [
             "@username",
-            "git@github.com:thtbee/bifrost.git",
+            "git@github.com:mathesh-gdev/bifrost.git",
             "banner@2x.png",
             "user@localhost",
             "user@@example.com",

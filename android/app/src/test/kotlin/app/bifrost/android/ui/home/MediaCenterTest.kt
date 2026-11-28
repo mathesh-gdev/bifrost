@@ -42,4 +42,13 @@ class MediaCenterTest {
     fun nothingPlayingIsNothingToShow() {
         assertEquals(emptyList<MediaEntry>(), mediaEntries(emptyList(), PhoneMedia.Players(emptyList(), 0), emptyMap()))
     }
+
+    @Test
+    fun sanitizesOpaqueWindowsAumidAppAndArtistLabels() {
+        assertEquals("", PcMedia.sanitizeAppName("F0DC299D809B9700"))
+        assertEquals("Firefox", PcMedia.sanitizeAppName("308046B0AF4A39CB"))
+        assertEquals("Spotify", PcMedia.sanitizeAppName("Spotify.exe"))
+        assertEquals("", PcMedia.sanitizeArtistLabel("F0DC299D809B9700"))
+        assertEquals("AC/DC", PcMedia.sanitizeArtistLabel("AC/DC"))
+    }
 }

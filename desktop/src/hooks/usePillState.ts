@@ -59,13 +59,19 @@ interface UsePillStateReturn {
   showNotification: (notification: Omit<NotificationState["data"], "expiresAt">) => void;
 }
 
-export function usePillState(): UsePillStateReturn {
+export interface UsePillStateOptions {
+  shouldPreventCollapse?: () => boolean;
+}
+
+export function usePillState(options?: UsePillStateOptions): UsePillStateReturn {
   // Interaction state
   const [interactionState, setInteractionState] = useState<InteractionState>("boot");
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interactionStateRef = useRef<InteractionState>(interactionState);
   interactionStateRef.current = interactionState;
+  const shouldPreventCollapseRef = useRef(options?.shouldPreventCollapse);
+  shouldPreventCollapseRef.current = options?.shouldPreventCollapse;
   // Auto-dismiss timers for notification content states; cleaned up on unmount
   // so they don't fire setState after the component is gone.
   const notificationTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -225,12 +231,18 @@ export function usePillState(): UsePillStateReturn {
     }
 
     const currentState = interactionStateRef.current;
-    
+
     if (currentState === "hover" || currentState === "expanded") {
+      if (currentState === "expanded" && shouldPreventCollapseRef.current?.()) {
+        return;
+      }
       const delay = currentState === "expanded" ? EXIT_DELAY_MS * 3 : EXIT_DELAY_MS;
-      
+
       exitTimeoutRef.current = setTimeout(() => {
         const s = interactionStateRef.current;
+        if (s === "expanded" && shouldPreventCollapseRef.current?.()) {
+          return;
+        }
         if (s === "hover" || s === "expanded") {
           setInteractionState("idle");
         }

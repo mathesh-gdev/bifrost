@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "motion/react";
 import { useState, useCallback, useEffect, useRef } from "react";
+import { tauriInvoke } from "../../../lib/tauri";
 import type { VolumeInfo } from "../../../hooks/useVolume";
 import type { BrightnessInfo } from "../../../hooks/useBrightness";
 import type { AudioDevice } from "../../../hooks/useAudioDevices";
@@ -480,10 +481,21 @@ interface QuickSettingsProps {
   onAutoStartToggle: () => void;
   showInFullscreen?: boolean;
   onShowInFullscreenToggle?: () => void;
+  timeFormat?: "12h" | "24h";
+  onTimeFormatChange?: (format: "12h" | "24h") => void;
   layoutSettings?: LayoutSettingsData;
   onLayoutChange?: (patch: Partial<LayoutSettingsData>) => void;
+  onTuckIsland?: () => void;
   appearance: AppearanceControls;
   motionSettings?: MotionSettings;
+}
+
+interface MonitorOption {
+  name: string;
+  label: string;
+  width: number;
+  height: number;
+  isPrimary: boolean;
 }
 
 export function QuickSettings({
@@ -501,13 +513,29 @@ export function QuickSettings({
   onAutoStartToggle,
   showInFullscreen = false,
   onShowInFullscreenToggle,
+  timeFormat = "24h",
+  onTimeFormatChange,
   layoutSettings,
   onLayoutChange,
+  onTuckIsland,
   appearance,
   motionSettings,
 }: QuickSettingsProps) {
   const [showMixer, setShowMixer] = useState(false);
   const [view, setView] = useState<"main" | "appearance">("main");
+  const [monitors, setMonitors] = useState<MonitorOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void tauriInvoke<MonitorOption[]>("list_monitors").then((list) => {
+      if (active && Array.isArray(list)) {
+        setMonitors(list);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Discard draft on unmount (tab switch, pill collapse)
   useEffect(() => {
@@ -631,8 +659,76 @@ export function QuickSettings({
       <div className="h-px bg-white/5 my-0.5" />
 
       {layoutSettings && onLayoutChange && (
-        <div className="flex flex-col gap-1 rounded-lg bg-white/5 p-2">
-          <span className="text-white/85 text-[11px] uppercase tracking-wider">Layout</span>
+        <div className="flex flex-col gap-1.5 rounded-lg bg-white/5 p-2">
+          <div className="flex items-center justify-between">
+            <span className="text-white/85 text-[11px] uppercase tracking-wider">Layout &amp; Position</span>
+            {onTuckIsland && (
+              <button
+                type="button"
+                onClick={onTuckIsland}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/80 hover:text-white hover:bg-white/20 transition-colors"
+                title="Hide island for 5 seconds so tabs behind it are clickable"
+              >
+                Tuck 5s
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {(["left", "center", "right"] as const).map((anchor) => {
+              const active = layoutSettings.position_anchor === anchor;
+              const ratio = anchor === "left" ? 0.14 : anchor === "right" ? 0.86 : 0.5;
+              return (
+                <button
+                  key={anchor}
+                  type="button"
+                  onClick={() =>
+                    onLayoutChange({
+                      position_anchor: anchor,
+                      position_x_ratio: ratio,
+                    })
+                  }
+                  className={`flex-1 text-[10px] py-1 rounded capitalize transition-colors ${
+                    active
+                      ? "bg-white/20 text-white font-medium"
+                      : "bg-white/8 text-white/60 hover:text-white hover:bg-white/12"
+                  }`}
+                >
+                  {anchor}
+                </button>
+              );
+            })}
+            {layoutSettings.position_anchor === "custom" && (
+              <span className="text-[9px] px-1.5 py-1 rounded bg-white/10 text-white/75 tabular-nums">
+                Custom
+              </span>
+            )}
+          </div>
+
+          {monitors.length > 1 && (
+            <select
+              aria-label="Select display"
+              value={layoutSettings.monitor_name ?? ""}
+              onChange={(e) =>
+                onLayoutChange({
+                  monitor_name: e.target.value ? e.target.value : null,
+                })
+              }
+              className="w-full rounded bg-black/40 border border-white/10 px-2 py-1 text-[10px] text-white/85 outline-none"
+            >
+              <option value="">Primary Display (Auto)</option>
+              {monitors.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <p className="text-[9px] text-white/45 leading-snug">
+            Hold left-click &amp; drag idle pill to move • Right-click idle pill to tuck for 5s
+          </p>
+
           <div className="grid grid-cols-2 gap-1">
             {(["timer", "media", "notifications", "link", "clipboard", "shelf", "settings", "productivity"] as const).map((tabId) => (
               <button
@@ -703,11 +799,49 @@ export function QuickSettings({
                   battery: true,
                   notifications: true,
                 },
+                position_anchor: "center",
+                position_x_ratio: 0.5,
+                monitor_name: null,
               })
             }
           >
             Reset layout
           </button>
+        </div>
+      )}
+
+      {onTimeFormatChange && (
+        <div className="flex items-center justify-between gap-2 px-1 py-1">
+          <div className="flex flex-col">
+            <span className="text-white/90 text-[12px]">Clock format</span>
+            <span className="text-white/45 text-[10px]">
+              Use 12-hour or 24-hour time in the island
+            </span>
+          </div>
+          <div
+            className="flex items-center rounded-md bg-white/8 p-0.5 border border-white/10"
+            role="group"
+            aria-label="Clock format"
+          >
+            {(["12h", "24h"] as const).map((fmt) => {
+              const active = timeFormat === fmt;
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => onTimeFormatChange(fmt)}
+                  aria-pressed={active}
+                  className={`px-2 py-0.5 text-[10px] rounded transition-colors tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white font-medium"
+                      : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  {fmt === "12h" ? "12-hr" : "24-hr"}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

@@ -439,7 +439,7 @@ dependencies = [
 
 [[package]]
 name = "bifrost-adb"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "thiserror 2.0.21",
  "tokio",
@@ -449,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "bifrost-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "bifrost-adb",
  "bifrost-protocol",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "bifrost-desktop"
-version = "0.1.0"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "bifrost-core",
@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "bifrost-ffi"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "bifrost-core",
  "jni-sys 0.4.1",
@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "bifrost-protocol"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "ciborium",
  "data-encoding",

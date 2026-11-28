@@ -360,7 +360,7 @@ private fun SendStatus(send: SendState, onView: (ULong) -> Unit) {
     }
 }
 
-private fun issueUrl(issue: ULong) = "https://github.com/thtbee/bifrost/issues/$issue"
+private fun issueUrl(issue: ULong) = "https://github.com/mathesh-gdev/bifrost/issues/$issue"
 
 /**
  * Puts the report on the clipboard, marked sensitive so it isn't shown in

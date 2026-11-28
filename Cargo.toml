@@ -10,16 +10,16 @@ members = [
 exclude = ["third_party", "_upstream"]
 
 [workspace.package]
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 rust-version = "1.97"
-authors = ["Bifrost contributors", "The Bifrost contributors"]
+authors = ["Bifrost contributors"]
 repository = "https://github.com/mathesh-gdev/bifrost"
 
 [workspace.dependencies]
-bifrost-adb = { path = "core/bifrost-adb", version = "0.1.5" }
-bifrost-protocol = { path = "core/bifrost-protocol", version = "0.1.5" }
-bifrost-core = { path = "core/bifrost-core", version = "0.1.5" }
+bifrost-adb = { path = "core/bifrost-adb", version = "0.1.6" }
+bifrost-protocol = { path = "core/bifrost-protocol", version = "0.1.6" }
+bifrost-core = { path = "core/bifrost-core", version = "0.1.6" }
 
 blake3 = "1"
 bytes = "1"

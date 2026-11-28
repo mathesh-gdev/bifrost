@@ -1,6 +1,6 @@
 [package]
 name = "bifrost-desktop"
-version = "0.1.0"
+version = "0.1.6"
 description = "Bifrost — Local-first Windows Dynamic Island and Phone Link companion"
 authors = ["Bifrost contributors"]
 edition = "2024"

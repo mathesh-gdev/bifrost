@@ -171,7 +171,7 @@ private fun Conversation(
                     )
                 }
                 if (issue != null) {
-                    TextButton(onClick = { runCatching { uriHandler.openUri("https://github.com/thtbee/bifrost/issues/$issue") } }) {
+                    TextButton(onClick = { runCatching { uriHandler.openUri("https://github.com/mathesh-gdev/bifrost/issues/$issue") } }) {
                         Text(stringResource(R.string.your_reports_on_github))
                     }
                 }

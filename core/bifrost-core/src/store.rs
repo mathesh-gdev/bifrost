@@ -1271,6 +1271,7 @@ impl Store {
         })
     }
 
+    #[allow(dead_code)]
     pub fn update_timeline_kind_by_ref(&self, ref_id: &str, kind: TimelineKind) -> Result<bool> {
         self.with(|c| {
             c.execute("UPDATE timeline SET kind = ?2 WHERE ref_id = ?1", params![ref_id, kind.as_str()])

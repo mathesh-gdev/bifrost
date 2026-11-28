@@ -32,9 +32,11 @@ object LinkNotifications {
     private const val TAG = "link"
     private const val CLIP_TAG = "clip_suggestion"
     private const val CLIP_NOTIFICATION_ID = 0x434C4950 // "CLIP"
+    private const val CLIP_TEXT_TAG = "clip_text"
+    private const val CLIP_TEXT_NOTIFICATION_ID = 0x434C5458 // "CLTX"
 
     fun createChannel(context: Context) {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.channel_links), NotificationManager.IMPORTANCE_HIGH),
         )
     }
@@ -63,6 +65,7 @@ object LinkNotifications {
         ) {
             return false
         }
+        createChannel(context)
 
         val open = PendingIntent.getActivity(
             context,
@@ -157,11 +160,13 @@ object LinkNotifications {
 
     /** Shows a silent notification with the suggested action chip for a received clip. */
     fun showClipSuggestion(context: Context, pcName: String, suggestion: ClipSuggestion): Boolean {
+        if (appInForeground()) return false
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             return false
         }
+        createChannel(context)
         val intent = intentForSuggestion(context, suggestion)
         val pending = PendingIntent.getActivity(
             context,
@@ -199,7 +204,7 @@ object LinkNotifications {
         createChannel(context)
         val open = PendingIntent.getActivity(
             context,
-            CLIP_NOTIFICATION_ID,
+            CLIP_TEXT_NOTIFICATION_ID,
             Intent(context, app.bifrost.android.ui.MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -217,7 +222,7 @@ object LinkNotifications {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(preview))
         }
         return runCatching {
-            NotificationManagerCompat.from(context).notify(CLIP_TAG, CLIP_NOTIFICATION_ID, builder.build())
+            NotificationManagerCompat.from(context).notify(CLIP_TEXT_TAG, CLIP_TEXT_NOTIFICATION_ID, builder.build())
         }.isSuccess
     }
 

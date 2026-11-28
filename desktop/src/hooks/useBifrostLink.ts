@@ -164,16 +164,42 @@ export function useBifrostLink() {
   }, []);
 
   const cancelPairing = useCallback(async () => {
-    await tauriInvoke("bifrost_cancel_pairing");
-    await refreshSnapshot();
+    setBusy(true);
+    setError(null);
+    try {
+      await tauriInvoke("bifrost_cancel_pairing");
+      await refreshSnapshot();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
   }, [refreshSnapshot]);
 
   const pairNearby = useCallback(async (peerId: string) => {
     setBusy(true);
     setError(null);
+    setSnapshot((prev) => ({
+      ...prev,
+      pairing: {
+        active: true,
+        uri: null,
+        qrSvg: null,
+        sasCode: null,
+        sasPeer: peerId,
+        error: null,
+      },
+    }));
     try {
       await tauriInvoke("bifrost_pair_nearby", { peerId });
     } catch (e) {
+      setSnapshot((prev) => ({
+        ...prev,
+        pairing: {
+          active: false,
+          error: String(e),
+        },
+      }));
       setError(String(e));
     } finally {
       setBusy(false);
@@ -181,10 +207,14 @@ export function useBifrostLink() {
   }, []);
 
   const confirmSas = useCallback(async (codesMatch: boolean) => {
+    setBusy(true);
+    setError(null);
     try {
       await tauriInvoke("bifrost_confirm_sas", { codesMatch });
     } catch (e) {
       setError(String(e));
+    } finally {
+      setBusy(false);
     }
   }, []);
 
@@ -307,7 +337,7 @@ export function useBifrostLink() {
     latestTransfer,
     clearLatestTransfer,
     busy,
-    error: error ?? snapshot.startupError ?? null,
+    error: error ?? snapshot.startupError ?? snapshot.pairing?.error ?? null,
     refreshSnapshot,
     startQrPairing,
     cancelPairing,

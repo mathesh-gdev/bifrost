@@ -26,7 +26,6 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("appearance", R.string.settings_home_card_color),
     SettingsSearchEntry("devices", R.string.settings_devices),
     SettingsSearchEntry("devices", R.string.settings_own_name),
-    SettingsSearchEntry("devices", R.string.storage_pc_toggle),
     SettingsSearchEntry("devices", R.string.mic_pc_toggle),
     SettingsSearchEntry("devices", R.string.unlock_pc_toggle),
     SettingsSearchEntry("devices", R.string.start_without_asking_toggle),
@@ -60,16 +59,10 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("calls_contacts", R.string.calls_title),
     SettingsSearchEntry("calls_contacts", R.string.contacts_title),
     SettingsSearchEntry("calls_contacts", R.string.sms_title),
-    SettingsSearchEntry("photos", R.string.settings_photos),
-    SettingsSearchEntry("photos", R.string.storage_all_files_title),
-    SettingsSearchEntry("photos", R.string.storage_saf_title),
-    SettingsSearchEntry("photos", R.string.storage_add_folder),
-    SettingsSearchEntry("photos", R.string.photos_title),
     SettingsSearchEntry("clipboard", R.string.settings_clipboard_title),
     SettingsSearchEntry("clipboard", R.string.settings_background_clipboard_title),
     SettingsSearchEntry("clipboard", R.string.settings_clipboard_passwords),
     SettingsSearchEntry("clipboard", R.string.settings_clipboard_suggestions),
-    SettingsSearchEntry("clipboard", R.string.settings_clipboard_screenshots),
     SettingsSearchEntry("remote", R.string.settings_remote),
     SettingsSearchEntry("remote", R.string.settings_touchpad_sensitivity),
     SettingsSearchEntry("remote", R.string.settings_volume_keys_control_pc),
@@ -108,7 +101,6 @@ internal fun settingsSectionPlace(section: String): Pair<String, Int> = when (se
     "control" -> "permissions" to 2
     "background" -> "permissions" to 3
     "calls_contacts" -> "permissions" to 4
-    "photos" -> "permissions" to 5
     "clipboard" -> "features" to 1
     "remote" -> "features" to 2
     "localsend" -> "features" to 3

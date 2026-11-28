@@ -1061,7 +1061,7 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
             is Event.DiagLogAsked ->
                 app.bifrost.android.diag.LogRequests.show(context, event.id, _state.value.nameOf(event.id).orEmpty())
             is Event.ReportLogArrived -> _reportLogs.tryEmit(event.id)
-            is Event.DesktopNotification -> {
+            is Event.DesktopNotification -> scope.launch(Dispatchers.Default) {
                 val appLabel = event.notification.appName.ifBlank {
                     _state.value.nameOf(event.id).orEmpty().ifBlank { context.getString(R.string.your_pc) }
                 }
@@ -1078,6 +1078,7 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
     }
 
     private fun onClipboardReceived(pcId: String) {
+        if (PhoneClipboard.wasLastWriteSensitive()) return
         val pcName = _state.value.nameOf(pcId).orEmpty()
         val from = pcName.ifEmpty { context.getString(R.string.your_pc) }
         val directClip = PhoneClipboard.lastWrittenPreview()?.takeIf(String::isNotBlank)
@@ -3122,9 +3123,6 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
         }
     }
 
-    // ---- Phone storage (File Explorer on PC) ----
-
-    /** Turns phone storage access in File Explorer on or off for `pcId` (off by default). */
     /**
      * Gives this phone a name of its own on the PCs it's paired with, or ""
      * to go by Android's (#648). Connected PCs get it at once.

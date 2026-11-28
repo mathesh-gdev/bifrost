@@ -2,7 +2,7 @@
 //! paired phone devices, incoming phone notifications & calls, Windows toast
 //! forwarding (`desktop.notify`), and 60fps screen mirroring stream hosting.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -12,8 +12,8 @@ use bifrost_core::{
     DeviceId, DeviceInfo, DeviceKind, Direction, DiscoveredDevice, FileSource, INPUT_INJECT,
     KeyMod, LinkState, MIRROR_VIEW, MirrorConfig, MirrorInput, MirrorSink, MirrorStart,
     MouseButton, Node, NodeConfig, NodeEvent, Notification, OutgoingFile, PC_AUDIO, PC_HIBERNATE,
-    PC_RESTART, PC_SHUTDOWN, PairedDevice, PairingEvent, Platform, PowerAction, PowerLevel,
-    RemoteInput, SlideAction, TouchAction, Transfer, TransferState, remote_keys,
+    PC_RESTART, PC_SHUTDOWN, PairedDevice, PairingEvent, PairingFailure, Platform, PowerAction,
+    PowerLevel, RemoteInput, SlideAction, TouchAction, Transfer, TransferState, remote_keys,
 };
 use qrcode::{QrCode, render::svg};
 use serde::{Deserialize, Serialize};
@@ -537,20 +537,67 @@ impl Platform for BifrostPlatform {
     }
 }
 
+fn stop_mirror_on_window_close(app: &AppHandle) {
+    let state = app.state::<BifrostState>().inner().clone();
+    let (node, peer) = {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let peer = locked.mirror_peer.take();
+        locked.mirror_config = None;
+        locked.mirror_last_keyframe = None;
+        (locked.node.clone(), peer)
+    };
+    if peer.is_some() {
+        let _ = app.emit("bifrost-state", state.snapshot());
+    }
+    if let (Some(node), Some(peer)) = (node, peer) {
+        tauri::async_runtime::spawn(async move {
+            node.mirror_stop(peer, 0).await;
+        });
+    }
+}
+
 fn open_or_focus_mirror_window(app: &AppHandle, peer: DeviceId) {
+    let expected_peer = peer.to_string();
     if let Some(existing) = app.get_webview_window("mirror") {
+        let same_peer = existing
+            .url()
+            .ok()
+            .and_then(|u| {
+                u.query_pairs()
+                    .find(|(k, _)| k == "peer")
+                    .map(|(_, v)| v.into_owned())
+            })
+            .as_deref()
+            == Some(expected_peer.as_str());
+        if !same_peer
+            && let Ok(mut url) = existing.url()
+        {
+            url.set_query(Some(&format!("window=mirror&peer={peer}")));
+            let _ = existing.navigate(url);
+        }
         let _ = existing.show();
         let _ = existing.set_focus();
         return;
     }
     let url = format!("index.html?window=mirror&peer={peer}");
-    let _ = WebviewWindowBuilder::new(app, "mirror", WebviewUrl::App(url.into()))
+    if let Ok(win) = WebviewWindowBuilder::new(app, "mirror", WebviewUrl::App(url.into()))
         .title("Bifrost — Phone Screen Mirror")
         .inner_size(420.0, 820.0)
         .min_inner_size(320.0, 560.0)
         .decorations(true)
         .resizable(true)
-        .build();
+        .build()
+    {
+        let app_handle = app.clone();
+        win.on_window_event(move |event| {
+            if matches!(
+                event,
+                tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
+            ) {
+                stop_mirror_on_window_close(&app_handle);
+            }
+        });
+    }
 }
 
 pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
@@ -626,6 +673,23 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
             }
         }
     });
+}
+
+fn format_pairing_failure(reason: &PairingFailure) -> String {
+    match reason {
+        PairingFailure::Rejected => "Pairing code did not match. Please try again.".into(),
+        PairingFailure::Declined => "Pairing was declined on your phone.".into(),
+        PairingFailure::Expired => "Pairing session expired. Please try again.".into(),
+        PairingFailure::Unreachable => "Could not reach your phone on the local network.".into(),
+        PairingFailure::NotPairing => "Open the pairing screen on your phone first.".into(),
+        PairingFailure::Other(msg) => {
+            if msg.trim().is_empty() {
+                "Pairing failed. Please try again.".into()
+            } else {
+                format!("Pairing failed: {msg}")
+            }
+        }
+    }
 }
 
 fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
@@ -735,8 +799,10 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
                         sas_peer: None,
                         error: None,
                     });
+                    current.active = true;
                     current.sas_code = Some(code);
                     current.sas_peer = Some(peer.to_string());
+                    current.error = None;
                     locked.pairing = Some(current);
                 }
                 PairingEvent::Paired(_) => {
@@ -746,13 +812,16 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
                     }
                 }
                 PairingEvent::Failed(reason) => {
+                    if let Some(node) = locked.node.as_ref() {
+                        node.set_discovery_fast(false);
+                    }
                     locked.pairing = Some(PairingUiState {
                         active: false,
                         uri: None,
                         qr_svg: None,
                         sas_code: None,
                         sas_peer: None,
-                        error: Some(format!("Pairing failed: {:?}", reason)),
+                        error: Some(format_pairing_failure(&reason)),
                     });
                 }
             }
@@ -798,7 +867,12 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
     let _ = app.emit("bifrost-state", state.snapshot());
 }
 
-static PUSHED_TOAST_IDS: OnceLock<Mutex<std::collections::HashSet<u32>>> = OnceLock::new();
+struct PushedToastCache {
+    set: HashSet<u32>,
+    order: VecDeque<u32>,
+}
+
+static PUSHED_TOAST_IDS: OnceLock<Mutex<PushedToastCache>> = OnceLock::new();
 
 pub fn forward_windows_notification_to_phones(
     app: &AppHandle,
@@ -808,14 +882,22 @@ pub fn forward_windows_notification_to_phones(
     body: String,
     timestamp: i64,
 ) {
-    let seen = PUSHED_TOAST_IDS.get_or_init(|| Mutex::new(std::collections::HashSet::new()));
+    let seen = PUSHED_TOAST_IDS.get_or_init(|| {
+        Mutex::new(PushedToastCache {
+            set: HashSet::new(),
+            order: VecDeque::new(),
+        })
+    });
     {
         let mut locked = seen.lock().unwrap_or_else(|e| e.into_inner());
-        if !locked.insert(win_notif_id) {
+        if !locked.set.insert(win_notif_id) {
             return;
         }
-        if locked.len() > 512 {
-            locked.clear();
+        locked.order.push_back(win_notif_id);
+        while locked.order.len() > 512 {
+            if let Some(oldest) = locked.order.pop_front() {
+                locked.set.remove(&oldest);
+            }
         }
     }
 
@@ -892,7 +974,33 @@ pub async fn bifrost_pair_nearby(
 ) -> Result<(), String> {
     let node = state.node_or_err()?;
     let peer: DeviceId = peer_id.parse().map_err(|_| "Invalid peer ID".to_string())?;
-    node.pairing_start_nearby(peer).await.map_err(|e| e.to_string())?;
+    node.set_discovery_fast(true);
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        locked.pairing = Some(PairingUiState {
+            active: true,
+            uri: None,
+            qr_svg: None,
+            sas_code: None,
+            sas_peer: Some(peer.to_string()),
+            error: None,
+        });
+    }
+    let _ = app.emit("bifrost-state", state.snapshot());
+    if let Err(e) = node.pairing_start_nearby(peer).await {
+        node.set_discovery_fast(false);
+        let msg = e.to_string();
+        state.inner.lock().unwrap_or_else(|e| e.into_inner()).pairing = Some(PairingUiState {
+            active: false,
+            uri: None,
+            qr_svg: None,
+            sas_code: None,
+            sas_peer: None,
+            error: Some(msg.clone()),
+        });
+        let _ = app.emit("bifrost-state", state.snapshot());
+        return Err(msg);
+    }
     let _ = app.emit("bifrost-state", state.snapshot());
     Ok(())
 }
@@ -941,6 +1049,21 @@ pub async fn bifrost_refresh_devices(
         }
     }
     let _ = app.emit("bifrost-state", state.snapshot());
+    let node_for_reset = Arc::clone(&node);
+    let state_for_reset = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        let pairing_active = state_for_reset
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pairing
+            .as_ref()
+            .is_some_and(|p| p.active);
+        if !pairing_active {
+            node_for_reset.set_discovery_fast(false);
+        }
+    });
     Ok(())
 }
 
@@ -1042,7 +1165,21 @@ pub async fn bifrost_start_mirror(
         sound_only: false,
         display: None,
     };
-    node.mirror_start(peer, opts).await.map_err(|e| e.to_string())?;
+    if let Err(e) = node.mirror_start(peer, opts).await {
+        {
+            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if locked.mirror_peer == Some(peer) {
+                locked.mirror_peer = None;
+                locked.mirror_config = None;
+                locked.mirror_last_keyframe = None;
+            }
+        }
+        if let Some(w) = app.get_webview_window("mirror") {
+            let _ = w.close();
+        }
+        let _ = app.emit("bifrost-state", state.snapshot());
+        return Err(e.to_string());
+    }
     let _ = app.emit("bifrost-state", state.snapshot());
     Ok(())
 }
@@ -1221,7 +1358,7 @@ fn sync_deck_audio_state(state: &BifrostState) {
         ..Default::default()
     };
     tauri::async_runtime::spawn(async move {
-        node.set_deck_state(deck_state).await;
+        let _ = node.set_deck_state(deck_state).await;
     });
 }
 

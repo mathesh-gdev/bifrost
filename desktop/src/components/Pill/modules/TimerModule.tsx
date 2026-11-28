@@ -209,48 +209,25 @@ export function TimerExpanded({
     return <TimerAlert label={timer.label} onDismiss={onDismiss} />;
   }
 
-  // Timer is running
+  // Timer is running (outer island/notch border displays the live progress ring)
   if (timer.isActive) {
-    const ringSize = 72;
-    const r = 32;
-    const circ = r * 2 * Math.PI;
+    const percentRemaining = Math.max(0, Math.min(100, Math.round(progress * 100)));
     return (
-      <div className="flex flex-col items-center gap-2 py-1">
-        {/* Progress ring */}
-        <div className="relative w-[72px] h-[72px] flex items-center justify-center">
-          <svg
-            width={ringSize}
-            height={ringSize}
-            className="absolute inset-0"
-            style={{ transform: "rotate(-90deg)" }}
+      <div className="flex flex-col items-center gap-3 py-2">
+        <div className="flex flex-col items-center gap-1 text-center">
+          <span className="text-3xl font-bold text-white tabular-nums tracking-tight leading-none">
+            {formatTime(timer.remainingSeconds)}
+          </span>
+          <span className="text-[12px] text-white/80 font-medium">{timer.label}</span>
+          <span
+            className={`text-[10px] tabular-nums px-2 py-0.5 rounded border ${
+              timer.isPaused
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                : "bg-white/5 text-white/60 border-white/10"
+            }`}
           >
-            <circle
-              cx={ringSize / 2}
-              cy={ringSize / 2}
-              r={r}
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.1)"
-              strokeWidth={3}
-            />
-            <motion.circle
-              cx={ringSize / 2}
-              cy={ringSize / 2}
-              r={r}
-              fill="none"
-              stroke={timer.isPaused ? "#f59e0b" : "var(--bifrost-accent, #22D3EE)"}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              animate={{ strokeDashoffset: circ * (1 - progress) }}
-              transition={{ duration: 0.3 }}
-            />
-          </svg>
-          <div className="flex flex-col items-center">
-            <span className="text-lg font-bold text-white tabular-nums">
-              {formatTime(timer.remainingSeconds)}
-            </span>
-            <span className="text-[12px] text-white/85">{timer.label}</span>
-          </div>
+            {timer.isPaused ? `Paused · ${percentRemaining}% left` : `${percentRemaining}% remaining`}
+          </span>
         </div>
 
         {/* Controls */}

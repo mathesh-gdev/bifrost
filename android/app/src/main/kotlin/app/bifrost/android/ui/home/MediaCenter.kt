@@ -201,9 +201,25 @@ private fun MediaPage(
                     )
                 }
             }
+            val cleanApp = PcMedia.sanitizeAppName(player.app)
+            val cleanTitle = player.title?.trim()?.takeIf { it.isNotEmpty() } ?: cleanApp.ifEmpty { where }
+            val cleanArtist = player.artist?.let(PcMedia::sanitizeArtistLabel)?.takeIf {
+                it.isNotEmpty() && !it.equals(cleanApp, ignoreCase = true) && !it.equals(cleanTitle, ignoreCase = true)
+            }
+            val titleAlreadyMentionsApp = cleanApp.isNotEmpty() &&
+                cleanTitle.endsWith(" on $cleanApp", ignoreCase = true)
+            val sourceLine = if (cleanApp.isEmpty() ||
+                titleAlreadyMentionsApp ||
+                cleanApp.equals("Browser", ignoreCase = true) ||
+                cleanApp.equals("Media", ignoreCase = true)
+            ) {
+                where
+            } else {
+                stringResource(R.string.media_on, cleanApp, where)
+            }
             Column(Modifier.weight(1f)) {
-                Text(player.title ?: player.app, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                player.artist?.let {
+                Text(cleanTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                cleanArtist?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodyMedium,
@@ -213,7 +229,7 @@ private fun MediaPage(
                     )
                 }
                 Text(
-                    stringResource(R.string.media_on, player.app, where),
+                    sourceLine,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -227,16 +243,17 @@ private fun MediaPage(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val actionsUnspecified = player.actions.isEmpty()
             IconButton(
                 onClick = { onCommand(MediaAction.PREVIOUS, null) },
-                enabled = MediaAction.PREVIOUS in player.actions,
+                enabled = actionsUnspecified || MediaAction.PREVIOUS in player.actions,
             ) {
                 Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.media_previous))
             }
             val playing = player.playing
             FilledTonalIconButton(
                 onClick = { onCommand(if (playing) MediaAction.PAUSE else MediaAction.PLAY, null) },
-                enabled = (if (playing) MediaAction.PAUSE else MediaAction.PLAY) in player.actions,
+                enabled = actionsUnspecified || (if (playing) MediaAction.PAUSE else MediaAction.PLAY) in player.actions,
                 modifier = Modifier.size(52.dp),
             ) {
                 Icon(
@@ -246,7 +263,7 @@ private fun MediaPage(
             }
             IconButton(
                 onClick = { onCommand(MediaAction.NEXT, null) },
-                enabled = MediaAction.NEXT in player.actions,
+                enabled = actionsUnspecified || MediaAction.NEXT in player.actions,
             ) {
                 Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.media_next))
             }
@@ -349,20 +366,25 @@ private fun PhoneVolume() {
     val audio = remember { context.getSystemService(AudioManager::class.java) }
     val max = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var volume by remember { mutableFloatStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
+    var isDragging by remember { mutableStateOf(false) }
     // Picks up the volume keys and other apps between recompositions.
     LaunchedEffect(Unit) {
         while (true) {
             delay(1_000)
-            volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+            if (!isDragging) {
+                volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+            }
         }
     }
     val label = stringResource(R.string.media_center_phone_volume)
     Slider(
         value = volume,
         onValueChange = {
+            isDragging = true
             volume = it
             runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt(), 0) }
         },
+        onValueChangeFinished = { isDragging = false },
         valueRange = 0f..max.toFloat(),
         steps = (max - 1).coerceAtLeast(0),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },

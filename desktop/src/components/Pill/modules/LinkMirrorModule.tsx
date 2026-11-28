@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   BatteryCharging,
   Check,
+  Copy,
+  Loader2,
   MonitorSmartphone,
   MousePointerClick,
   QrCode,
@@ -43,6 +46,26 @@ export function LinkMirrorModule({
   onSetRemoteInput,
 }: LinkMirrorModuleProps) {
   const { peers, discovered, pairing, mirroring, mirrorPeer } = snapshot;
+  const [copiedUri, setCopiedUri] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyUri = async () => {
+    if (!pairing.uri) return;
+    try {
+      await navigator.clipboard.writeText(pairing.uri);
+      setCopiedUri(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedUri(false), 2000);
+    } catch {
+      /* ignore clipboard permission errors */
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2.5 text-zinc-100">
@@ -119,16 +142,18 @@ export function LinkMirrorModule({
               <div className="flex gap-2 w-full">
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => onConfirmSas(false)}
-                  className="flex-1 h-8 rounded-md border border-white/10 bg-white/5 hover:bg-red-500/20 text-zinc-300 text-[11px] flex items-center justify-center gap-1"
+                  className="flex-1 h-8 rounded-md border border-white/10 bg-white/5 hover:bg-red-500/20 disabled:opacity-50 text-zinc-300 text-[11px] flex items-center justify-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" />
                   Mismatch
                 </button>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => onConfirmSas(true)}
-                  className="flex-1 h-8 rounded-md bg-cyan-400/20 border border-cyan-400/40 hover:bg-cyan-400/30 text-cyan-300 text-[11px] font-medium flex items-center justify-center gap-1"
+                  className="flex-1 h-8 rounded-md bg-cyan-400/20 border border-cyan-400/40 hover:bg-cyan-400/30 disabled:opacity-50 text-cyan-300 text-[11px] font-medium flex items-center justify-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Codes Match
@@ -144,8 +169,43 @@ export function LinkMirrorModule({
               <p className="text-[11px] text-zinc-400 text-center">
                 Scan with Bifrost Android on the same Wi-Fi or USB cable
               </p>
+              {pairing.uri && (
+                <div className="w-full flex items-center gap-1.5 rounded-md border border-white/10 bg-[#09090B] px-2 py-1">
+                  <span className="flex-1 min-w-0 font-mono text-[10px] text-zinc-400 truncate select-all">
+                    {pairing.uri}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyUri()}
+                    className="h-6 px-2 rounded border border-white/10 bg-white/5 hover:bg-white/10 text-zinc-200 text-[10px] font-medium flex items-center gap-1 flex-shrink-0"
+                    title="Copy pairing URI"
+                  >
+                    {copiedUri ? (
+                      <>
+                        <Check className="w-3 h-3 text-cyan-400" strokeWidth={2} />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" strokeWidth={1.75} />
+                        Copy URI
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </>
-          ) : null}
+          ) : (
+            <div className="py-3 flex flex-col items-center gap-2 text-center">
+              <Loader2 className="w-5 h-5 text-cyan-400 animate-spin" strokeWidth={1.75} />
+              <div className="text-[12px] font-medium text-zinc-200">
+                Waiting for phone response...
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                Accept the pairing prompt on your phone to see the verification code.
+              </p>
+            </div>
+          )}
         </motion.div>
       )}
 
@@ -263,8 +323,9 @@ export function LinkMirrorModule({
               </div>
               <button
                 type="button"
+                disabled={busy || pairing.active}
                 onClick={() => onPairNearby(dev.id)}
-                className="px-2 py-1 rounded bg-white/10 hover:bg-cyan-400/20 text-cyan-300 text-[10px] font-medium"
+                className="px-2 py-1 rounded bg-white/10 hover:bg-cyan-400/20 disabled:opacity-40 text-cyan-300 text-[10px] font-medium"
               >
                 Pair
               </button>

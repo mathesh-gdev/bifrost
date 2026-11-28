@@ -88,6 +88,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
   const configuringRef = useRef<Promise<void> | null>(null);
   const [config, setConfig] = useState<MirrorConfigPayload | null>(null);
   const [status, setStatus] = useState<string>("Connecting to phone display...");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [landscape, setLandscape] = useState(false);
   const [screenOff, setScreenOff] = useState(false);
 
@@ -218,8 +219,11 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         if (!payload.keyframe || !cfg) return;
         await ensureConfigured(cfg, bytes);
       } else if (payload.keyframe && cfg) {
+        const lowerCfgCodec = cfg.codec.toLowerCase();
         const spsCodec =
-          cfg.codec.toLowerCase() === "h264" ? extractAvcCodecFromAnnexB(bytes) : null;
+          lowerCfgCodec === "h264" || lowerCfgCodec === "avc"
+            ? extractAvcCodecFromAnnexB(bytes)
+            : null;
         if (spsCodec && spsCodec !== configuredCodecRef.current) {
           await ensureConfigured(cfg, bytes);
         }
@@ -280,9 +284,21 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
               await handleFrame(state.lastKeyframe);
             }
           })
-          .catch(() => {});
+          .catch((err) => {
+            if (!disposed) {
+              setStatus(
+                `Failed to load mirror state: ${err instanceof Error ? err.message : String(err)}`
+              );
+            }
+          });
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!disposed) {
+          setStatus(
+            `Mirror connection failed: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
+      });
 
     return () => {
       disposed = true;
@@ -290,6 +306,11 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
       closeDecoder();
     };
   }, []);
+
+  const reportInvokeError = (action: string, err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    setErrorMsg(`${action} failed: ${msg}`);
+  };
 
   const sendTouch = (action: "down" | "move" | "up", clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -300,30 +321,41 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
     tauriInvoke("bifrost_mirror_input", {
       deviceId: peerId,
       input: { type: "touch", action, x, y },
-    }).catch(() => {});
+    }).catch((err) => reportInvokeError("Touch input", err));
   };
 
   const sendKey = (key: string) => {
+    setErrorMsg(null);
     tauriInvoke("bifrost_mirror_input", {
       deviceId: peerId,
       input: { type: "key", key },
-    }).catch(() => {});
+    }).catch((err) => reportInvokeError("Key command", err));
   };
 
-  const toggleRotate = () => {
+  const toggleRotate = async () => {
     const next = !landscape;
-    setLandscape(next);
-    tauriInvoke("bifrost_mirror_rotate", { deviceId: peerId, landscape: next }).catch(() => {});
+    setErrorMsg(null);
+    try {
+      await tauriInvoke("bifrost_mirror_rotate", { deviceId: peerId, landscape: next });
+      setLandscape(next);
+    } catch (err) {
+      reportInvokeError("Rotate", err);
+    }
   };
 
-  const toggleScreenOff = () => {
+  const toggleScreenOff = async () => {
     const next = !screenOff;
-    setScreenOff(next);
-    tauriInvoke("bifrost_mirror_power", {
-      deviceId: peerId,
-      stayAwake: true,
-      screenOff: next,
-    }).catch(() => {});
+    setErrorMsg(null);
+    try {
+      await tauriInvoke("bifrost_mirror_power", {
+        deviceId: peerId,
+        stayAwake: true,
+        screenOff: next,
+      });
+      setScreenOff(next);
+    } catch (err) {
+      reportInvokeError("Screen power toggle", err);
+    }
   };
 
   return (
@@ -335,7 +367,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={toggleRotate}
+            onClick={() => void toggleRotate()}
             className="h-7 px-2 rounded border border-white/10 hover:bg-white/10 text-zinc-300"
             title="Rotate orientation"
           >
@@ -343,7 +375,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
           </button>
           <button
             type="button"
-            onClick={toggleScreenOff}
+            onClick={() => void toggleScreenOff()}
             className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 ${
               screenOff
                 ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-300"
@@ -355,6 +387,19 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
           </button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="px-3 py-1.5 bg-red-500/15 border-b border-red-500/30 text-red-300 text-[11px] flex items-center justify-between gap-2">
+          <span className="truncate">{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-red-200/80 hover:text-red-100 text-[10px] flex-shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Video Surface */}
       <div className="flex-1 min-h-0 flex items-center justify-center p-2 bg-black">
@@ -381,7 +426,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
             tauriInvoke("bifrost_mirror_input", {
               deviceId: peerId,
               input: { type: "scroll", x, y, dx: e.deltaX / 100, dy: e.deltaY / 100 },
-            }).catch(() => {});
+            }).catch((err) => reportInvokeError("Scroll input", err));
           }}
         />
       </div>

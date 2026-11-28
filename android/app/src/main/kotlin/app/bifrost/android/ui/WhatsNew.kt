@@ -2,6 +2,8 @@
 package app.bifrost.android.ui
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +90,12 @@ internal object WhatsNew {
             val updated = if (before == 0L) {
                 // The first build with What's new: an update if the app was
                 // here before it, by the install times.
-                val info = app.packageManager.getPackageInfo(app.packageName, 0)
+                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    app.packageManager.getPackageInfo(app.packageName, 0)
+                }
                 info.lastUpdateTime > info.firstInstallTime
             } else {
                 before != now
@@ -186,9 +193,10 @@ private fun WhatsNewSheet(summary: WhatsNew.Summary?, onDismiss: () -> Unit) {
             item(key = "title") {
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(bottom = 4.dp)) {
                     Text(stringResource(R.string.update_whats_new), style = MaterialTheme.typography.titleLarge)
-                    if (!summary?.version.isNullOrEmpty()) {
+                    val version = summary?.version?.takeIf { it.isNotEmpty() }
+                    if (version != null) {
                         Text(
-                            summary!!.version,
+                            version,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 8.dp, bottom = 3.dp),
@@ -209,7 +217,7 @@ private fun WhatsNewSheet(summary: WhatsNew.Summary?, onDismiss: () -> Unit) {
             groups.forEachIndexed { index, group ->
                 item(key = "head$index") {
                     Text(
-                        if (summary!!.highlights) stringResource(R.string.whats_new_in_this_version) else groupTitle(group.title),
+                        if (summary?.highlights == true) stringResource(R.string.whats_new_in_this_version) else groupTitle(group.title),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = if (index == 0) 4.dp else 12.dp),

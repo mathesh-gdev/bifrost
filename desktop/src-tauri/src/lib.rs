@@ -187,6 +187,8 @@ pub struct BehaviorSettingsData {
     pub pause_other_sessions: bool,
     #[serde(default)]
     pub show_in_fullscreen: bool,
+    #[serde(default = "default_time_format")]
+    pub time_format: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,6 +235,12 @@ pub struct LayoutSettingsData {
     pub visible_tabs: LayoutVisibleTabsData,
     #[serde(default)]
     pub idle_indicators: LayoutIdleIndicatorsData,
+    #[serde(default = "default_position_anchor")]
+    pub position_anchor: String,
+    #[serde(default = "default_position_x_ratio")]
+    pub position_x_ratio: f64,
+    #[serde(default)]
+    pub monitor_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -255,7 +263,10 @@ fn default_accent_color() -> String { "#22D3EE".to_string() }
 fn default_animation_speed() -> f64 { 1.0 }
 fn default_reduced_motion() -> String { "system".to_string() }
 fn default_custom_minutes() -> u32 { 25 }
+fn default_time_format() -> String { "24h".to_string() }
 fn default_true() -> bool { true }
+fn default_position_anchor() -> String { "center".to_string() }
+fn default_position_x_ratio() -> f64 { 0.5 }
 
 impl Default for AppearanceSettingsData {
     fn default() -> Self {
@@ -269,7 +280,7 @@ impl Default for MotionSettingsData {
 }
 impl Default for BehaviorSettingsData {
     fn default() -> Self {
-        Self { launch_at_startup: false, pause_other_sessions: false, show_in_fullscreen: false }
+        Self { launch_at_startup: false, pause_other_sessions: false, show_in_fullscreen: false, time_format: default_time_format() }
     }
 }
 impl Default for TimerSettingsData {
@@ -301,6 +312,9 @@ impl Default for LayoutSettingsData {
         Self {
             visible_tabs: LayoutVisibleTabsData::default(),
             idle_indicators: LayoutIdleIndicatorsData::default(),
+            position_anchor: default_position_anchor(),
+            position_x_ratio: default_position_x_ratio(),
+            monitor_name: None,
         }
     }
 }
@@ -501,27 +515,216 @@ fn resize_window(_window: tauri::Window, _width: f64, _height: f64) -> Result<()
     Err("Window resize not supported on mobile".to_string())
 }
 
-/// Position window at top-center of primary monitor
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorInfoDto {
+    pub name: String,
+    pub label: String,
+    pub width: u32,
+    pub height: u32,
+    pub is_primary: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PillDragBounds {
+    pub start_x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub scale_factor: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PillDragResult {
+    pub monitor_name: Option<String>,
+    pub x_ratio: f64,
+}
+
+#[cfg(desktop)]
+fn effective_x_ratio(layout: &LayoutSettingsData) -> f64 {
+    match layout.position_anchor.as_str() {
+        "left" => 0.14,
+        "right" => 0.86,
+        "custom" => layout.position_x_ratio.clamp(0.0, 1.0),
+        _ => 0.5,
+    }
+}
+
+#[cfg(desktop)]
+fn resolve_target_monitor(window: &tauri::Window, preferred_name: Option<&str>) -> Option<tauri::Monitor> {
+    if let Some(target) = preferred_name.filter(|s| !s.is_empty())
+        && let Ok(monitors) = window.available_monitors()
+        && let Some(found) = monitors
+            .into_iter()
+            .find(|m| m.name().map(|n| n.as_str() == target).unwrap_or(false))
+    {
+        return Some(found);
+    }
+    window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten())
+}
+
+#[cfg(desktop)]
+fn apply_monitor_window_position(
+    window: &tauri::Window,
+    width_logical: f64,
+    monitor_name: Option<&str>,
+    x_ratio: f64,
+) -> Result<(), String> {
+    let monitor = resolve_target_monitor(window, monitor_name)
+        .ok_or_else(|| "No monitor found".to_string())?;
+    let mon_pos = monitor.position();
+    let mon_size = monitor.size();
+    let scale = monitor.scale_factor();
+    let win_w_phys = (width_logical * scale).round() as i32;
+    let mon_w = mon_size.width as i32;
+    let desired_center = mon_pos.x as f64 + (mon_w as f64) * x_ratio.clamp(0.0, 1.0);
+    let max_x = mon_pos.x + (mon_w - win_w_phys).max(0);
+    let x = ((desired_center - (win_w_phys as f64) / 2.0).round() as i32).clamp(mon_pos.x, max_x);
+    window
+        .set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y: mon_pos.y }))
+        .map_err(|e| format!("Failed to position: {}", e))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn list_monitors(window: tauri::Window) -> Vec<MonitorInfoDto> {
+    let primary_name = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .and_then(|m| m.name().cloned());
+    let Ok(monitors) = window.available_monitors() else {
+        return Vec::new();
+    };
+    monitors
+        .into_iter()
+        .enumerate()
+        .map(|(idx, m)| {
+            let name = m.name().cloned().unwrap_or_else(|| format!("display-{idx}"));
+            let is_primary = primary_name.as_deref() == Some(name.as_str());
+            let size = m.size();
+            let scale = m.scale_factor();
+            let lw = (size.width as f64 / scale).round() as u32;
+            let lh = (size.height as f64 / scale).round() as u32;
+            let label = if is_primary {
+                format!("Display {} ({}x{}) · Primary", idx + 1, lw, lh)
+            } else {
+                format!("Display {} ({}x{})", idx + 1, lw, lh)
+            };
+            MonitorInfoDto {
+                name,
+                label,
+                width: lw,
+                height: lh,
+                is_primary,
+            }
+        })
+        .collect()
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn list_monitors() -> Vec<MonitorInfoDto> {
+    Vec::new()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn get_pill_drag_bounds(window: tauri::Window) -> Result<PillDragBounds, String> {
+    let pos = window.outer_position().map_err(|e| format!("Failed to get window position: {e}"))?;
+    let size = window.outer_size().map_err(|e| format!("Failed to get window size: {e}"))?;
+    let scale = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    Ok(PillDragBounds {
+        start_x: pos.x,
+        y: pos.y,
+        width: size.width,
+        scale_factor: scale,
+    })
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn get_pill_drag_bounds() -> Result<PillDragBounds, String> {
+    Err("Not supported on mobile".to_string())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn move_pill_x(window: tauri::Window, physical_x: i32) -> Result<PillDragResult, String> {
+    let size = window.outer_size().map_err(|e| format!("Failed to get window size: {e}"))?;
+    let win_w = size.width as i32;
+    let center_x = physical_x + win_w / 2;
+    let monitors = window.available_monitors().map_err(|e| format!("Failed to list monitors: {e}"))?;
+    let target = monitors
+        .iter()
+        .find(|m| {
+            let p = m.position();
+            let s = m.size();
+            center_x >= p.x && center_x <= p.x + s.width as i32
+        })
+        .or_else(|| {
+            monitors.iter().min_by_key(|m| {
+                let p = m.position();
+                let s = m.size();
+                let mid = p.x + (s.width as i32) / 2;
+                (center_x - mid).abs()
+            })
+        })
+        .cloned()
+        .ok_or_else(|| "No monitor found".to_string())?;
+
+    let mon_pos = target.position();
+    let mon_w = target.size().width as i32;
+    let max_x = mon_pos.x + (mon_w - win_w).max(0);
+    let clamped_x = physical_x.clamp(mon_pos.x, max_x);
+    window
+        .set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+            x: clamped_x,
+            y: mon_pos.y,
+        }))
+        .map_err(|e| format!("Failed to move pill: {e}"))?;
+
+    let clamped_center = clamped_x as f64 + (win_w as f64) / 2.0;
+    let x_ratio = ((clamped_center - mon_pos.x as f64) / (mon_w.max(1) as f64)).clamp(0.0, 1.0);
+    Ok(PillDragResult {
+        monitor_name: target.name().cloned(),
+        x_ratio,
+    })
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn move_pill_x() -> Result<PillDragResult, String> {
+    Err("Not supported on mobile".to_string())
+}
+
+/// Position window according to saved monitor and horizontal anchor
 #[cfg(desktop)]
 #[tauri::command]
 fn position_window(window: tauri::Window) -> Result<(), String> {
-    let monitor = window
-        .primary_monitor()
-        .map_err(|e| format!("Failed to get monitor: {}", e))?
-        .ok_or_else(|| "No primary monitor found".to_string())?;
-    
-    let monitor_size = monitor.size();
-    let scale_factor = monitor.scale_factor();
+    let scale_factor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
     let window_size = window
         .outer_size()
         .map_err(|e| format!("Failed to get window size: {}", e))?;
-    
     let w = window_size.width as f64 / scale_factor;
-    let x = (monitor_size.width as f64 / scale_factor) / 2.0 - w / 2.0;
-    
-    window
-        .set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y: 0.0 }))
-        .map_err(|e| format!("Failed to position: {}", e))
+    let saved = load_settings().unwrap_or_default();
+    let ratio = effective_x_ratio(&saved.layout);
+    apply_monitor_window_position(&window, w, saved.layout.monitor_name.as_deref(), ratio)
 }
 
 #[cfg(not(desktop))]
@@ -687,6 +890,540 @@ fn get_foreground_app() -> ForegroundApp {
     ForegroundApp::default()
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+struct RecentAppInfo {
+    id: String,
+    name: String,
+    title: String,
+    #[serde(rename = "exePath")]
+    exe_path: String,
+    hwnd: usize,
+    #[serde(rename = "iconDataUrl")]
+    icon_data_url: Option<String>,
+}
+
+static RECENT_APPS: once_cell::sync::Lazy<std::sync::Mutex<Vec<RecentAppInfo>>> =
+    once_cell::sync::Lazy::new(|| std::sync::Mutex::new(Vec::new()));
+
+#[cfg(target_os = "windows")]
+static RECENT_APP_ICONS: once_cell::sync::Lazy<std::sync::Mutex<std::collections::HashMap<String, Option<String>>>> =
+    once_cell::sync::Lazy::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+#[cfg(target_os = "windows")]
+fn png_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+#[cfg(target_os = "windows")]
+fn append_png_chunk(out: &mut Vec<u8>, chunk_type: [u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(&chunk_type);
+    out.extend_from_slice(data);
+    let mut crc_buf = Vec::with_capacity(4 + data.len());
+    crc_buf.extend_from_slice(&chunk_type);
+    crc_buf.extend_from_slice(data);
+    out.extend_from_slice(&png_crc32(&crc_buf).to_be_bytes());
+}
+
+#[cfg(target_os = "windows")]
+fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    let expected_len = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+    if rgba.len() != expected_len || width == 0 || height == 0 {
+        return None;
+    }
+
+    let row_bytes = width as usize * 4 + 1;
+    let raw_len = row_bytes.checked_mul(height as usize)?;
+    if raw_len > 65535 {
+        return None;
+    }
+
+    let mut raw = Vec::with_capacity(raw_len);
+    for row in 0..(height as usize) {
+        raw.push(0); // PNG filter type: None
+        let start = row * width as usize * 4;
+        raw.extend_from_slice(&rgba[start..start + width as usize * 4]);
+    }
+
+    // Adler-32 over raw scanlines
+    let mut s1: u32 = 1;
+    let mut s2: u32 = 0;
+    for &b in &raw {
+        s1 = (s1 + b as u32) % 65521;
+        s2 = (s2 + s1) % 65521;
+    }
+    let adler = (s2 << 16) | s1;
+
+    // Valid zlib stream with single stored DEFLATE block
+    let mut idat = Vec::with_capacity(raw.len() + 11);
+    idat.push(0x78);
+    idat.push(0x01);
+    idat.push(0x01);
+    let len_u16 = raw.len() as u16;
+    idat.extend_from_slice(&len_u16.to_le_bytes());
+    idat.extend_from_slice(&(!len_u16).to_le_bytes());
+    idat.extend_from_slice(&raw);
+    idat.extend_from_slice(&adler.to_be_bytes());
+
+    let mut png = Vec::with_capacity(idat.len() + 64);
+    png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    append_png_chunk(&mut png, *b"IHDR", &ihdr);
+    append_png_chunk(&mut png, *b"IDAT", &idat);
+    append_png_chunk(&mut png, *b"IEND", &[]);
+    Some(png)
+}
+
+#[cfg(target_os = "windows")]
+fn extract_shell_app_metadata(exe_path: &str) -> (String, Option<String>) {
+    use base64::Engine;
+    use windows::core::PCWSTR;
+    use windows::Win32::Graphics::Gdi::{
+        DeleteObject, GetDC, GetDIBits, ReleaseDC, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+        DIB_RGB_COLORS, HGDIOBJ,
+    };
+    use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+    use windows::Win32::UI::Shell::{
+        SHGetFileInfoW, SHFILEINFOW, SHGFI_DISPLAYNAME, SHGFI_ICON, SHGFI_LARGEICON,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+
+    let fallback_name = std::path::Path::new(exe_path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("App")
+        .to_string();
+
+    let wide_path: Vec<u16> = exe_path.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut shfi = SHFILEINFOW::default();
+
+    let icon_data_url = unsafe {
+        let ok = SHGetFileInfoW(
+            PCWSTR(wide_path.as_ptr()),
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            Some(&mut shfi),
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON | SHGFI_DISPLAYNAME,
+        );
+        if ok == 0 {
+            return (fallback_name, None);
+        }
+
+        let mut png_data_url = None;
+        if !shfi.hIcon.is_invalid() {
+            let mut icon_info = ICONINFO::default();
+            if GetIconInfo(shfi.hIcon, &mut icon_info).is_ok() {
+                if !icon_info.hbmColor.is_invalid() {
+                    let hdc = GetDC(None);
+                    if !hdc.is_invalid() {
+                        const SIZE: i32 = 32;
+                        let mut bmi = BITMAPINFO::default();
+                        bmi.bmiHeader = BITMAPINFOHEADER {
+                            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                            biWidth: SIZE,
+                            biHeight: -SIZE,
+                            biPlanes: 1,
+                            biBitCount: 32,
+                            biCompression: BI_RGB.0,
+                            ..Default::default()
+                        };
+                        let mut bgra = vec![0u8; (SIZE * SIZE * 4) as usize];
+                        let copied = GetDIBits(
+                            hdc,
+                            icon_info.hbmColor,
+                            0,
+                            SIZE as u32,
+                            Some(bgra.as_mut_ptr() as *mut _),
+                            &mut bmi,
+                            DIB_RGB_COLORS,
+                        );
+                        if copied > 0 {
+                            let has_alpha = bgra.chunks_exact(4).any(|px| px[3] != 0);
+                            if !has_alpha && !icon_info.hbmMask.is_invalid() {
+                                let mut mask_bgra = vec![0u8; (SIZE * SIZE * 4) as usize];
+                                let mask_copied = GetDIBits(
+                                    hdc,
+                                    icon_info.hbmMask,
+                                    0,
+                                    SIZE as u32,
+                                    Some(mask_bgra.as_mut_ptr() as *mut _),
+                                    &mut bmi,
+                                    DIB_RGB_COLORS,
+                                );
+                                if mask_copied > 0 {
+                                    for (px, mpx) in bgra.chunks_exact_mut(4).zip(mask_bgra.chunks_exact(4)) {
+                                        px[3] = if mpx[0] == 0 { 255 } else { 0 };
+                                    }
+                                }
+                            } else if !has_alpha {
+                                for px in bgra.chunks_exact_mut(4) {
+                                    px[3] = if px[0] != 0 || px[1] != 0 || px[2] != 0 { 255 } else { 0 };
+                                }
+                            }
+
+                            let mut rgba = vec![0u8; bgra.len()];
+                            for (dst, src) in rgba.chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
+                                dst[0] = src[2];
+                                dst[1] = src[1];
+                                dst[2] = src[0];
+                                dst[3] = src[3];
+                            }
+
+                            if let Some(png) = encode_rgba_png(SIZE as u32, SIZE as u32, &rgba) {
+                                let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+                                png_data_url = Some(format!("data:image/png;base64,{}", b64));
+                            }
+                        }
+                        let _ = ReleaseDC(None, hdc);
+                    }
+                }
+                if !icon_info.hbmColor.is_invalid() {
+                    let _ = DeleteObject(HGDIOBJ(icon_info.hbmColor.0));
+                }
+                if !icon_info.hbmMask.is_invalid() {
+                    let _ = DeleteObject(HGDIOBJ(icon_info.hbmMask.0));
+                }
+            }
+            let _ = DestroyIcon(shfi.hIcon);
+        }
+
+        let end = shfi
+            .szDisplayName
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(shfi.szDisplayName.len());
+        let display = String::from_utf16_lossy(&shfi.szDisplayName[..end]).trim().to_string();
+        let cleaned = if let Some(stripped) = display.strip_suffix(".exe").or_else(|| display.strip_suffix(".EXE")) {
+            stripped.trim().to_string()
+        } else {
+            display
+        };
+        let app_name = if cleaned.is_empty() { fallback_name } else { cleaned };
+        return (app_name, png_data_url);
+    };
+    #[allow(unreachable_code)]
+    (String::new(), icon_data_url)
+}
+
+#[cfg(target_os = "windows")]
+fn query_pid_exe_path(pid: u32) -> Option<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    if pid == 0 {
+        return None;
+    }
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        if handle.is_invalid() {
+            return None;
+        }
+        let mut buf = vec![0u16; 520];
+        let mut size = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_WIN32,
+            PWSTR(buf.as_mut_ptr()),
+            &mut size,
+        )
+        .is_ok();
+        let _ = CloseHandle(handle);
+        if ok && size > 0 {
+            Some(String::from_utf16_lossy(&buf[..size as usize]))
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_recent_apps_tracker() {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, GetClassNameW, GetForegroundWindow, GetWindowTextLengthW,
+        GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    };
+
+    struct ChildPidSearch {
+        host_pid: u32,
+        child_pid: u32,
+    }
+
+    unsafe extern "system" fn find_child_pid(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            let ctx = &mut *(lparam.0 as *mut ChildPidSearch);
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid != 0 && pid != ctx.host_pid {
+                ctx.child_pid = pid;
+                return BOOL(0);
+            }
+            BOOL(1)
+        }
+    }
+
+    std::thread::spawn(move || {
+        let self_pid = std::process::id();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(750));
+
+            let sample = unsafe {
+                let hwnd = GetForegroundWindow();
+                if hwnd.0.is_null() || !IsWindowVisible(hwnd).as_bool() {
+                    continue;
+                }
+
+                let mut class_buf = [0u16; 128];
+                let class_len = GetClassNameW(hwnd, &mut class_buf);
+                let class_name = if class_len > 0 {
+                    String::from_utf16_lossy(&class_buf[..class_len as usize])
+                } else {
+                    String::new()
+                };
+                if matches!(
+                    class_name.as_str(),
+                    "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Progman" | "WorkerW"
+                ) {
+                    continue;
+                }
+
+                let mut pid: u32 = 0;
+                GetWindowThreadProcessId(hwnd, Some(&mut pid));
+                if pid == 0 || pid == self_pid {
+                    continue;
+                }
+
+                let Some(mut exe_path) = query_pid_exe_path(pid) else {
+                    continue;
+                };
+
+                if exe_path
+                    .rsplit(|c| c == '\\' || c == '/')
+                    .next()
+                    .map(|f| f.eq_ignore_ascii_case("ApplicationFrameHost.exe"))
+                    .unwrap_or(false)
+                {
+                    let mut search = ChildPidSearch {
+                        host_pid: pid,
+                        child_pid: 0,
+                    };
+                    let _ = EnumChildWindows(
+                        Some(hwnd),
+                        Some(find_child_pid),
+                        LPARAM(&mut search as *mut _ as isize),
+                    );
+                    if search.child_pid != 0 {
+                        if let Some(child_exe) = query_pid_exe_path(search.child_pid) {
+                            exe_path = child_exe;
+                        }
+                    }
+                }
+
+                let exe_base = exe_path.rsplit(|c| c == '\\' || c == '/').next().unwrap_or("");
+                if matches!(
+                    exe_base.to_ascii_lowercase().as_str(),
+                    "bifrost-desktop.exe"
+                        | "searchhost.exe"
+                        | "startmenuexperiencehost.exe"
+                        | "shellexperiencehost.exe"
+                        | "lockapp.exe"
+                        | "textinputhost.exe"
+                ) {
+                    continue;
+                }
+
+                let len = GetWindowTextLengthW(hwnd);
+                let mut title = String::new();
+                if len > 0 {
+                    let mut buf = vec![0u16; (len + 1) as usize];
+                    let copied = GetWindowTextW(hwnd, &mut buf);
+                    if copied > 0 {
+                        title = String::from_utf16_lossy(&buf[..copied as usize]);
+                    }
+                }
+                let title: String = title.trim().chars().take(80).collect();
+                if title.is_empty() {
+                    continue;
+                }
+
+                Some((hwnd.0 as usize, exe_path, title))
+            };
+
+            let Some((hwnd_usize, exe_path, title)) = sample else {
+                continue;
+            };
+
+            let key = exe_path.to_ascii_lowercase();
+            let cached_icon = RECENT_APP_ICONS
+                .lock()
+                .ok()
+                .and_then(|cache| cache.get(&key).cloned());
+
+            let (app_name, icon_data_url) = if let Some(cached) = cached_icon {
+                let name_guess = std::path::Path::new(&exe_path)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("App")
+                    .to_string();
+                let existing_name = RECENT_APPS
+                    .lock()
+                    .ok()
+                    .and_then(|list| list.iter().find(|a| a.id == key).map(|a| a.name.clone()));
+                (existing_name.unwrap_or(name_guess), cached)
+            } else {
+                let (friendly_name, icon) = extract_shell_app_metadata(&exe_path);
+                if let Ok(mut cache) = RECENT_APP_ICONS.lock() {
+                    if cache.len() > 64 {
+                        cache.clear();
+                    }
+                    cache.insert(key.clone(), icon.clone());
+                }
+                (friendly_name, icon)
+            };
+
+            if let Ok(mut list) = RECENT_APPS.lock() {
+                if let Some(pos) = list.iter().position(|a| a.id == key) {
+                    let mut item = list.remove(pos);
+                    item.title = title;
+                    item.hwnd = hwnd_usize;
+                    if item.icon_data_url.is_none() {
+                        item.icon_data_url = icon_data_url;
+                    }
+                    list.insert(0, item);
+                } else {
+                    list.insert(
+                        0,
+                        RecentAppInfo {
+                            id: key,
+                            name: app_name,
+                            title,
+                            exe_path,
+                            hwnd: hwnd_usize,
+                            icon_data_url,
+                        },
+                    );
+                    if list.len() > 5 {
+                        list.truncate(5);
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+fn spawn_recent_apps_tracker() {}
+
+#[tauri::command(async)]
+fn get_recent_apps() -> Vec<RecentAppInfo> {
+    RECENT_APPS
+        .lock()
+        .map(|list| list.clone())
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command(async)]
+fn focus_or_launch_recent_app(exe_path: String, hwnd: usize) -> Result<bool, String> {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+        SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+
+    let target_key = exe_path.to_ascii_lowercase();
+    let target_hwnd = HWND(hwnd as *mut core::ffi::c_void);
+
+    unsafe {
+        if !target_hwnd.0.is_null() && IsWindow(Some(target_hwnd)).as_bool() {
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(target_hwnd, Some(&mut pid));
+            let same_app = query_pid_exe_path(pid)
+                .map(|p| p.eq_ignore_ascii_case(&target_key))
+                .unwrap_or(false);
+            if same_app {
+                if IsIconic(target_hwnd).as_bool() {
+                    let _ = ShowWindow(target_hwnd, SW_RESTORE);
+                } else {
+                    let _ = ShowWindow(target_hwnd, SW_SHOW);
+                }
+                let _ = SetForegroundWindow(target_hwnd);
+                return Ok(true);
+            }
+        }
+
+        struct FindWindowCtx {
+            exe_key: String,
+            found: HWND,
+        }
+
+        unsafe extern "system" fn enum_matching_window(w: HWND, lparam: LPARAM) -> BOOL {
+            unsafe {
+                if !IsWindowVisible(w).as_bool() {
+                    return BOOL(1);
+                }
+                let ctx = &mut *(lparam.0 as *mut FindWindowCtx);
+                let mut pid: u32 = 0;
+                GetWindowThreadProcessId(w, Some(&mut pid));
+                if let Some(p) = query_pid_exe_path(pid) {
+                    if p.eq_ignore_ascii_case(&ctx.exe_key) {
+                        ctx.found = w;
+                        return BOOL(0);
+                    }
+                }
+                BOOL(1)
+            }
+        }
+
+        let mut ctx = FindWindowCtx {
+            exe_key: target_key,
+            found: HWND::default(),
+        };
+        let _ = EnumWindows(Some(enum_matching_window), LPARAM(&mut ctx as *mut _ as isize));
+        if !ctx.found.0.is_null() {
+            if IsIconic(ctx.found).as_bool() {
+                let _ = ShowWindow(ctx.found, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(ctx.found, SW_SHOW);
+            }
+            let _ = SetForegroundWindow(ctx.found);
+            return Ok(true);
+        }
+    }
+
+    if !exe_path.is_empty() && std::path::Path::new(&exe_path).exists() {
+        std::process::Command::new(&exe_path)
+            .spawn()
+            .map_err(|e| format!("Failed to launch {}: {}", exe_path, e))?;
+        return Ok(true);
+    }
+
+    Ok(false)
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command(async)]
+fn focus_or_launch_recent_app(_exe_path: String, _hwnd: usize) -> Result<bool, String> {
+    Ok(false)
+}
+
 // System monitor: a single shared sysinfo::System kept alive across calls so CPU
 // usage is a valid delta between refreshes (the frontend polls every ~2.5s).
 static SYSTEM_MONITOR: once_cell::sync::Lazy<std::sync::Mutex<sysinfo::System>> =
@@ -736,27 +1473,34 @@ fn get_system_stats() -> SystemStats {
 /// Prevents visual glitches from separate resize + position calls
 #[cfg(desktop)]
 #[tauri::command]
-fn resize_and_center(window: tauri::Window, width: f64, height: f64) -> Result<(), String> {
+fn resize_and_center(
+    window: tauri::Window,
+    width: f64,
+    height: f64,
+    monitor_name: Option<String>,
+    x_ratio: Option<f64>,
+) -> Result<(), String> {
     if width <= 0.0 || height <= 0.0 {
         return Err("Invalid dimensions".to_string());
     }
-    
+
     // Resize first
     window
         .set_size(tauri::Size::Logical(tauri::LogicalSize { width, height }))
         .map_err(|e| format!("Failed to resize: {}", e))?;
-    
-    // Then center
-    if let Ok(Some(monitor)) = window.primary_monitor() {
-        let monitor_size = monitor.size();
-        let scale_factor = monitor.scale_factor();
-        let x = (monitor_size.width as f64 / scale_factor) / 2.0 - width / 2.0;
-        
-        window
-            .set_position(tauri::Position::Logical(tauri::LogicalPosition { x, y: 0.0 }))
-            .map_err(|e| format!("Failed to center: {}", e))?;
-    }
-    
+
+    let (target_monitor, ratio) = match x_ratio {
+        Some(r) => (monitor_name, r),
+        None => {
+            let saved = load_settings().unwrap_or_default();
+            (
+                monitor_name.or(saved.layout.monitor_name.clone()),
+                effective_x_ratio(&saved.layout),
+            )
+        }
+    };
+    apply_monitor_window_position(&window, width, target_monitor.as_deref(), ratio)?;
+
     Ok(())
 }
 
@@ -2620,8 +3364,13 @@ pub fn run() {
             resize_window,
             position_window,
             resize_and_center,
+            list_monitors,
+            get_pill_drag_bounds,
+            move_pill_x,
             is_foreground_fullscreen,
             get_foreground_app,
+            get_recent_apps,
+            focus_or_launch_recent_app,
             get_system_stats,
             get_scale_factor,
             // Media session
@@ -2810,16 +3559,15 @@ pub fn run() {
 
                 // Window positioning is a desktop API; ignore failures.
                 if let Some(window) = app.get_webview_window("main") {
-                    if let Ok(Some(monitor)) = window.primary_monitor() {
-                        let monitor_size = monitor.size();
-                        let scale_factor = monitor.scale_factor();
-                        let window_width = 480.0;
-                        let x = (monitor_size.width as f64 / scale_factor) / 2.0 - window_width / 2.0;
-                        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition {
-                            x,
-                            y: 0.0,
-                        }));
-                    }
+                    let saved = load_settings().unwrap_or_default();
+                    let ratio = effective_x_ratio(&saved.layout);
+                    let raw_window: tauri::Window = window.as_ref().window();
+                    let _ = apply_monitor_window_position(
+                        &raw_window,
+                        480.0,
+                        saved.layout.monitor_name.as_deref(),
+                        ratio,
+                    );
                 }
             }
 
@@ -2828,6 +3576,7 @@ pub fn run() {
             bifrost_link::init_and_spawn(app.handle().clone(), bifrost_state);
             win_clipboard::spawn_clipboard_listener(app.handle().clone());
             win_calls_media::spawn_call_hotkeys(app.handle().clone());
+            spawn_recent_apps_tracker();
 
             #[cfg(target_os = "windows")]
             {

@@ -78,8 +78,9 @@ class ConnectionService : LifecycleService() {
                     if (ready && status.paired == 0) {
                         stopSelf()
                     } else {
-                        getSystemService(NotificationManager::class.java)
-                            .notify(ONGOING_ID, ongoingNotification(status))
+                        getSystemService(NotificationManager::class.java)?.let {
+                            runCatching { it.notify(ONGOING_ID, ongoingNotification(status)) }
+                        }
                     }
                 }
         }
@@ -151,10 +152,10 @@ class ConnectionService : LifecycleService() {
             core.state.map { it.ringingPeer to it.ringingFrom }.distinctUntilChanged().collect { (peer, from) ->
                 val manager = getSystemService(NotificationManager::class.java)
                 if (peer != null) {
-                    manager.notify(RINGING_ID, ringingNotification(from.orEmpty()))
-                    if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) showRingScreen()
+                    manager?.let { runCatching { it.notify(RINGING_ID, ringingNotification(from.orEmpty())) } }
+                    if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) showRingScreen()
                 } else {
-                    manager.cancel(RINGING_ID)
+                    manager?.let { runCatching { it.cancel(RINGING_ID) } }
                 }
             }
         }
@@ -164,13 +165,16 @@ class ConnectionService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP_SERVICE) {
             Preferences.setBackgroundServiceEnabled(this, false)
-            stopSelf(startId)
-            getSystemService(NotificationManager::class.java)?.cancel(ONGOING_ID)
+            getSystemService(NotificationManager::class.java)?.let { runCatching { it.cancel(ONGOING_ID) } }
             (application as? BifrostApplication)?.onBackgroundServiceDisabled()
+            if (foregroundStarted) {
+                runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+                runCatching { stopSelf(startId) }
+            }
             return START_NOT_STICKY
         }
         if (!foregroundStarted) {
-            stopSelf(startId)
+            runCatching { stopSelf(startId) }
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_USB_WAKE) {
@@ -445,7 +449,7 @@ class ConnectionService : LifecycleService() {
         }
 
         private fun createConnectionChannel(context: Context) {
-            val manager = context.getSystemService(NotificationManager::class.java)
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_CONNECTION, context.getString(R.string.channel_connection), NotificationManager.IMPORTANCE_LOW,
@@ -455,7 +459,7 @@ class ConnectionService : LifecycleService() {
 
         private fun createSecondaryChannels(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(
+            manager?.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_RINGING, context.getString(R.string.channel_ringing), NotificationManager.IMPORTANCE_HIGH,
                 ).apply { setSound(null, null) },

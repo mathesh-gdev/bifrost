@@ -11,6 +11,7 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -161,7 +162,14 @@ internal class PhonePlatform(
         }
         if (!Elevated.runCommand("pm uninstall $pkg")) return false
         repeat(32) {
-            val installed = runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+            val installed = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getPackageInfo(pkg, 0)
+                }
+            }.isSuccess
             if (!installed) return true
             Thread.sleep(250)
         }
@@ -243,19 +251,19 @@ internal class PhonePlatform(
         app.bifrost.android.elevated.DeviceControl.handle(input)
 
     // Real events when Elevated runs; gestures through the accessibility service otherwise.
-    override fun mirrorInput(pcId: String, session: UInt, requested: MirrorInputEvent) {
+    override fun mirrorInput(pcId: String, session: UInt, input: MirrorInputEvent) {
         lastMirrorInput = pcId to session
         // Send needs the accessibility service. Without it, it's a plain Enter.
-        var input = requested
-        if (requested is MirrorInputEvent.Key && requested.key == "send") {
+        var effectiveInput = input
+        if (input is MirrorInputEvent.Key && input.key == "send") {
             // An app window's box is on that window's display, not the screen's (#220).
             val display = if (session == SCREEN) null else appWindows.displayOf(pcId, session)
             if ((session == SCREEN || display != null) && InputService.pressSend(display)) return
-            input = MirrorInputEvent.Key("enter")
+            effectiveInput = MirrorInputEvent.Key("enter")
         }
-        if (session != SCREEN) return appWindows.input(pcId, session, input)
-        if (input is MirrorInputEvent.Key) {
-            when (input.key) {
+        if (session != SCREEN) return appWindows.input(pcId, session, effectiveInput)
+        if (effectiveInput is MirrorInputEvent.Key) {
+            when (effectiveInput.key) {
                 "keyboard_on" -> {
                     onKeyboardFromPc(pcId, true)
                     return
@@ -266,11 +274,11 @@ internal class PhonePlatform(
                 }
             }
         }
-        if (input is MirrorInputEvent.Text && input.text.any { it.code > 127 } && InputService.running) {
-            InputService.handle(input)
+        if (effectiveInput is MirrorInputEvent.Text && effectiveInput.text.any { it.code > 127 } && InputService.running) {
+            InputService.handle(effectiveInput)
             return
         }
-        if (!Elevated.handle(input)) InputService.handle(input)
+        if (!Elevated.handle(effectiveInput)) InputService.handle(effectiveInput)
     }
 
     override fun webcamRequested(pcId: String, options: WebcamOptions): Boolean {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { isTauriAvailable, tauriInvoke } from "../lib/tauri";
 
@@ -18,6 +18,8 @@ export function useClipboardVault() {
   const [syncEnabled, setSyncEnabled] = useState(true);
   const [query, setQuery] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState(false);
+  const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (search = query) => {
     if (!isTauriAvailable()) return;
@@ -52,46 +54,87 @@ export function useClipboardVault() {
     };
   }, [load, query]);
 
-  const flash = (msg: string) => {
+  useEffect(() => {
+    return () => {
+      if (flashTimeoutRef.current) {
+        clearTimeout(flashTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const flash = useCallback((msg: string, isError = false) => {
+    if (flashTimeoutRef.current) {
+      clearTimeout(flashTimeoutRef.current);
+    }
     setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(null), 2000);
-  };
+    setStatusIsError(isError);
+    flashTimeoutRef.current = setTimeout(() => {
+      setStatusMessage(null);
+      setStatusIsError(false);
+      flashTimeoutRef.current = null;
+    }, isError ? 3500 : 2000);
+  }, []);
 
   const toggleSync = useCallback(async () => {
     const next = !syncEnabled;
-    const res = await tauriInvoke<boolean>("toggle_clipboard_sync", { enabled: next });
-    if (typeof res === "boolean") {
-      setSyncEnabled(res);
-      flash(res ? "Clipboard sync active" : "Clipboard privacy pause on");
+    try {
+      const res = await tauriInvoke<boolean>("toggle_clipboard_sync", { enabled: next });
+      if (typeof res === "boolean") {
+        setSyncEnabled(res);
+        flash(res ? "Clipboard sync active" : "Clipboard privacy pause on");
+      }
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
     }
-  }, [syncEnabled]);
+  }, [flash, syncEnabled]);
 
   const copyItem = useCallback(async (id: string) => {
-    await tauriInvoke("copy_clipboard_item", { id });
-    flash("Copied to Windows clipboard");
-  }, []);
+    try {
+      await tauriInvoke("copy_clipboard_item", { id });
+      flash("Copied to Windows clipboard");
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [flash]);
 
-  const pushTextToPhone = useCallback(async (text: string) => {
-    await tauriInvoke("push_clipboard_to_phone", { text, peerId: null });
-    flash("Sent to phone clipboard");
-    await load(query);
-  }, [load, query]);
+  const pushTextToPhone = useCallback(async (text: string, peerId?: string | null) => {
+    try {
+      const targetPeer = peerId && peerId.trim() ? peerId : null;
+      await tauriInvoke("push_clipboard_to_phone", { text, peerId: targetPeer });
+      flash(targetPeer ? "Sent to selected phone" : "Sent to phone clipboard");
+      await load(query);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [flash, load, query]);
 
   const pinItem = useCallback(async (id: string, pinned: boolean) => {
-    await tauriInvoke("pin_clipboard_item", { id, pinned });
-    await load(query);
-  }, [load, query]);
+    try {
+      await tauriInvoke("pin_clipboard_item", { id, pinned });
+      await load(query);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [flash, load, query]);
 
   const deleteItem = useCallback(async (id: string) => {
-    await tauriInvoke("delete_clipboard_item", { id });
-    await load(query);
-  }, [load, query]);
+    try {
+      await tauriInvoke("delete_clipboard_item", { id });
+      await load(query);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [flash, load, query]);
 
   const clearHistory = useCallback(async () => {
-    await tauriInvoke("clear_clipboard_history");
-    setItems([]);
-    flash("Clipboard history cleared");
-  }, []);
+    try {
+      await tauriInvoke("clear_clipboard_history");
+      setItems([]);
+      flash("Clipboard history cleared");
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [flash]);
 
   return {
     items,
@@ -99,6 +142,7 @@ export function useClipboardVault() {
     query,
     setQuery,
     statusMessage,
+    statusIsError,
     toggleSync,
     copyItem,
     pushTextToPhone,

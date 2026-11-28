@@ -13,7 +13,7 @@ class CrashesTest {
         // bifrost_core::diag::crash::signature(&["exception", "app.bifrost.android.Foo.bar",
         // "java.lang.IllegalStateException"]), so a phone's records group with the core's.
         assertEquals(
-            "b3af6c6e31db",
+            "8b0c782e4c94",
             Crashes.signature("exception", "app.bifrost.android.Foo.bar", "java.lang.IllegalStateException"),
         )
     }
