@@ -67,13 +67,22 @@ jobs:
       - name: Install Android NDK & Platform 37
         shell: bash
         run: |
-          SDKMANAGER=$(command -v sdkmanager || find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(command -v sdkmanager || find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under ANDROID_HOME=${ANDROID_HOME:-unset}" >&2
+            echo "sdkmanager not found under ANDROID_HOME=$SDK" >&2
             exit 1
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-37" "ndk;30.0.16248370" "build-tools;36.0.0"
+          "$SDKMANAGER" "ndk;30.0.16248370" "build-tools;36.0.0"
+          # Runner may install API 37 as android-37.0; Gradle expects android-37
+          if [ -d "$SDK/platforms/android-37.0" ] && [ ! -e "$SDK/platforms/android-37" ]; then
+            sudo ln -s "$SDK/platforms/android-37.0" "$SDK/platforms/android-37"
+          fi
+          # If neither exists, install it explicitly
+          if [ ! -d "$SDK/platforms/android-37" ] && [ ! -d "$SDK/platforms/android-37.0" ]; then
+            "$SDKMANAGER" "platforms;android-37"
+          fi
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
 
       - uses: dtolnay/rust-toolchain@stable
