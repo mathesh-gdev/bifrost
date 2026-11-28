@@ -1,4 +1,4 @@
-Bifrost is a multi-licensed monorepo combining components from NectarLink and PILLAR:
+Bifrost is a multi-licensed monorepo combining components from Bifrost and BIFROST:
 
 - Core Rust crates (`core/`): Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt)
 - Android application (`android/`): GNU General Public License v3.0 or later (LICENSES/GPL-3.0-or-later.txt) with LICENSES/APP-STORE-EXCEPTION.md

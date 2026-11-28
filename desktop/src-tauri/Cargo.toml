@@ -15,8 +15,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
-nectarlink-core.workspace = true
-nectarlink-protocol.workspace = true
+bifrost-core.workspace = true
+bifrost-protocol.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 serde = { version = "1", features = ["derive"] }

@@ -33,13 +33,13 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --pillar-surface-primary: rgba(9, 9, 11, 0.96);
-  --pillar-surface-secondary: rgba(18, 18, 22, 0.94);
-  --pillar-border: rgba(255, 255, 255, 0.1);
-  --pillar-text: #fafafa;
-  --pillar-text-muted: rgba(228, 228, 231, 0.68);
-  --pillar-accent: #22d3ee;
-  --pillar-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --bifrost-surface-primary: rgba(9, 9, 11, 0.96);
+  --bifrost-surface-secondary: rgba(18, 18, 22, 0.94);
+  --bifrost-border: rgba(255, 255, 255, 0.1);
+  --bifrost-text: #fafafa;
+  --bifrost-text-muted: rgba(228, 228, 231, 0.68);
+  --bifrost-accent: #22d3ee;
+  --bifrost-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
 
 * {

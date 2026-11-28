@@ -59,8 +59,8 @@ export function useTimer(
   onTimerUpdate?: (timer: TimerState) => void,
   onTimerComplete?: (label: string) => void
 ): UseTimerReturn {
-  const TIMER_STATS_KEY = "pillar_timer_stats_v1";
-  const TIMER_CATEGORY_KEY = "pillar_timer_category_v1";
+  const TIMER_STATS_KEY = "bifrost_timer_stats_v1";
+  const TIMER_CATEGORY_KEY = "bifrost_timer_category_v1";
   const [timer, setTimer] = useState<TimerState>({
     isActive: false,
     isPaused: false,

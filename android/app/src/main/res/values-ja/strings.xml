@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="app_name">NectarLink</string>
+    <string name="app_name">Bifrost</string>
 
     <!-- Pairing -->
     <string name="pair_title">PCとペアリングする</string>
     <string name="pair_show_title">スマートフォンやタブレットをペアリングする</string>
-    <string name="pair_show_hint">もう一方のスマートフォンやタブレットでNectarLinkを開き、「ペアリング」をタップして、このコードをスキャンしてください。</string>
+    <string name="pair_show_hint">もう一方のスマートフォンやタブレットでBifrostを開き、「ペアリング」をタップして、このコードをスキャンしてください。</string>
     <string name="pair_show_qr_desc">別のスマートフォンやタブレットとのペアリングコード</string>
     <string name="action_show_code">代わりにスマートフォンやタブレットをペアリングする</string>
-    <string name="pair_scan_hint">PCでNectarLinkを開きます。表示されているコードにカメラをかざしてください。別のスマートフォンやタブレットの「スマートフォンやタブレットをペアリングする」欄に、そのデバイスのコードが表示されます。</string>
+    <string name="pair_scan_hint">PCでBifrostを開きます。表示されているコードにカメラをかざしてください。別のスマートフォンやタブレットの「スマートフォンやタブレットをペアリングする」欄に、そのデバイスのコードが表示されます。</string>
     <string name="pair_nearby_title">近くのデバイスとペアリング</string>
-    <string name="pair_nearby_hint">PCでNectarLinkを開き、ペアリング画面を表示したままにしてください。ここに表示されます。</string>
+    <string name="pair_nearby_hint">PCでBifrostを開き、ペアリング画面を表示したままにしてください。ここに表示されます。</string>
     <string name="pair_looking">PCを検索中…</string>
     <string name="pair_joining">ペアリング…</string>
     <string name="pair_connecting">%1$sに接続中…</string>
@@ -26,9 +26,9 @@
     <string name="pair_failed_expired">コードの有効期限が切れました。PCで新しいコードを表示してください。</string>
     <string name="pair_failed_unreachable">PCに接続できませんでした。両方が同じネットワークにつながっているか確認してください。</string>
     <string name="pair_failed_not_pairing">相手のデバイスはペアリングの準備ができていません。相手のペアリング画面を開いてから、もう一度お試しください。</string>
-    <string name="pair_failed_other">それはNectarLinkのペアリングコードではないか、何か不具合が起きたようです。</string>
+    <string name="pair_failed_other">それはBifrostのペアリングコードではないか、何か不具合が起きたようです。</string>
     <string name="your_pc">お使いのPC</string>
-    <string name="camera_permission_needed">NectarLinkでペアリングコードを読み取るにはカメラが必要です。記録されるものはありません。</string>
+    <string name="camera_permission_needed">Bifrostでペアリングコードを読み取るにはカメラが必要です。記録されるものはありません。</string>
 
     <!-- Home -->
     <string name="home_title">ホーム</string>
@@ -66,10 +66,10 @@
     <string name="settings_notifications">通知</string>
     <string name="notifications_title">PCに通知を表示する</string>
     <string name="notifications_on">オン。ペアリング済みのPCに通知が表示され、そこで返信や非表示処理が行えます。</string>
-    <string name="notifications_off">NectarLinkがこのスマートフォンの通知をPCに表示するには、通知へのアクセス権限が必要です。</string>
+    <string name="notifications_off">Bifrostがこのスマートフォンの通知をPCに表示するには、通知へのアクセス権限が必要です。</string>
     <string name="notifications_restricted">スイッチがグレーアウトしていますか？アプリ情報を開き、⋮をタップして「制限付き設定を許可」を選択し、再度お試しください。</string>
     <string name="action_allow">許可</string>
-    <string name="clip_share_label">NectarLink で送信</string>
+    <string name="clip_share_label">Bifrost で送信</string>
     <string name="channel_transfers">ファイル転送</string>
     <string name="channel_received">受信済みファイル</string>
     <string name="channel_pc_media">PCでのメディア</string>
@@ -81,12 +81,12 @@
     <string name="media_seek">再生位置</string>
     <string name="action_send_files">ファイルを送信</string>
     <string name="action_send_folder">フォルダを送信</string>
-    <string name="input_service_label">NectarLink：PCから操作</string>
+    <string name="input_service_label">Bifrost：PCから操作</string>
     <string name="input_service_description">ペアリング済みのPCと画面を共有しながら、PCのマウスやキーボードでこのスマートフォンを操作したり、タップ、スワイプ、入力したりできます。それ以外のものは認識しません。</string>
     <string name="settings_control">PCからの操作</string>
     <string name="control_title">PCのマウスとキーボードを使う</string>
     <string name="control_on">オン：PCに画面が表示されている間、そこからタップやスワイプ、入力が可能です。</string>
-    <string name="control_off">PCにこの画面を表示している間、PCからタップ、スワイプ、入力ができます。「ユーザー補助」でNectarLinkをオンにしてください。</string>
+    <string name="control_off">PCにこの画面を表示している間、PCからタップ、スワイプ、入力ができます。「ユーザー補助」でBifrostをオンにしてください。</string>
     <string name="dnd_access_title">サイレント モードとマナーモード</string>
     <string name="dnd_access_on">オン：PCでサイレント モードのオン/オフを切り替えたり、着信音をミュートに設定したりできます。</string>
     <string name="dnd_access_off">PCでサイレント モードのオン/オフを切り替えたり、着信音をミュートにしたりできます。</string>
@@ -94,7 +94,7 @@
     <string name="write_settings_on">オン：PCでこのスマートフォンの画面の明るさを調整できます。</string>
     <string name="write_settings_off">PCでこのスマートフォンの画面の明るさを調整できます。</string>
     <string name="local_network_title">このネットワーク上のPCにアクセスする</string>
-    <string name="local_network_text">Androidでは、アプリがネットワーク上のデバイスと通信する前に確認が求められます。NectarLinkがPCに接続するには、この許可が必要です。</string>
+    <string name="local_network_text">Androidでは、アプリがネットワーク上のデバイスと通信する前に確認が求められます。BifrostがPCに接続するには、この許可が必要です。</string>
     <string name="channel_elevated">ワイヤレス デバッグの設定</string>
     <string name="elevated_title">昇格</string>
     <string name="elevated_not_set_up">PCからの通話時に、リアルタイムタッチ、全キー操作、ミュート、保留、キーパッド操作が可能です。</string>
@@ -104,26 +104,26 @@
     <string name="elevated_starting">開始中…</string>
     <string name="elevated_running">オン：PCのマウスとキーボードが、本物のタッチスクリーンやキーボードのように動作します。</string>
     <string name="elevated_failed">起動できませんでした。ワイヤレス デバッグがオンになっているか確認し、再度お試しください。</string>
-    <string name="elevated_not_paired">スマートフォンがNectarLinkのペアリングを忘れてしまいました。再度設定してください。</string>
+    <string name="elevated_not_paired">スマートフォンがBifrostのペアリングを忘れてしまいました。再度設定してください。</string>
     <string name="elevated_start_with">起動方法</string>
     <string name="elevated_method_wireless">ワイヤレス</string>
     <string name="elevated_set_up">セットアップ</string>
     <string name="elevated_root_hint">このスマートフォンはルート化されているため、代わりにルート権限経由で昇格を開始できます。ペアリングは不要で、再起動後やWi-Fiから切断された後も自動的に復帰します。権限はワイヤレス デバッグ時と同様です。</string>
     <string name="elevated_running_root">オン（root経由）：PCのマウスとキーボードが、本物のタッチスクリーンやキーボードのように動作します。</string>
-    <string name="elevated_root_failed">ルート権限が許可されていないか、ルート管理ツールがシェルユーザーとしてNectarLinkのヘルパーを起動できない可能性があります。KernelSUまたはAPatchでは、まずNectarLinkをスーパーユーザーリストに追加してから再度お試しください。あるいは、代わりにワイヤレス デバッグで設定してください。</string>
+    <string name="elevated_root_failed">ルート権限が許可されていないか、ルート管理ツールがシェルユーザーとしてBifrostのヘルパーを起動できない可能性があります。KernelSUまたはAPatchでは、まずBifrostをスーパーユーザーリストに追加してから再度お試しください。あるいは、代わりにワイヤレス デバッグで設定してください。</string>
     <string name="elevated_shizuku_hint">Shizukuがインストールされているため、代わりにそれ経由で昇格を開始できます。独自のペアリングは不要で、Shizukuの動作中はWi-Fi環境外でも継続して動作します。権限はワイヤレス デバッグ時と同様です。</string>
     <string name="elevated_running_shizuku">オン（Shizuku経由）：PCのマウスとキーボードが、本物のタッチスクリーンやキーボードのように動作します。</string>
-    <string name="elevated_shizuku_waiting">Shizukuを待っています。Shizukuアプリで起動してから、NectarLinkを開いてください。</string>
+    <string name="elevated_shizuku_waiting">Shizukuを待っています。Shizukuアプリで起動してから、Bifrostを開いてください。</string>
     <string name="elevated_shizuku_not_running">Shizukuが起動していません。Shizukuアプリで起動してから、もう一度お試しください。</string>
-    <string name="elevated_shizuku_denied">ShizukuはNectarLinkを許可しませんでした。Shizukuで許可し（古い場合はShizukuを更新し）、再度お試しください。</string>
+    <string name="elevated_shizuku_denied">ShizukuはBifrostを許可しませんでした。Shizukuで許可し（古い場合はShizukuを更新し）、再度お試しください。</string>
     <string name="elevated_shizuku_root">Shizukuはroot権限で動作しており、昇格ではヘルパーがシェルユーザーとしてのみ起動します。代わりにワイヤレス デバッグ付きでShizukuを起動するか、rootを使用してください。</string>
     <string name="elevated_open_shizuku">Shizukuを開く</string>
     <string name="elevated_turn_off">オフにする</string>
     <string name="elevated_try_again">もう一度お試しください</string>
     <string name="elevated_steps_title">ワイヤレス デバッグの設定</string>
-    <string name="elevated_steps">通知内のワンタイムコードはAndroidで機密情報として非表示になりますが、PC側にも届きます。\n\n1. 「開発者向けオプション」をオンにします：「設定」›「端末情報」で「ビルド番号」を7回タップします。\n2. 「開発者向けオプション」で「ワイヤレス デバッグ」（Wi-Fi接続時）をオンにし、その項目を開いて「ペアリングコードでデバイスをペアリング」をタップします。\n3. コードの画面を閉じずに、NectarLinkの通知に6桁のコードを入力します。</string>
+    <string name="elevated_steps">通知内のワンタイムコードはAndroidで機密情報として非表示になりますが、PC側にも届きます。\n\n1. 「開発者向けオプション」をオンにします：「設定」›「端末情報」で「ビルド番号」を7回タップします。\n2. 「開発者向けオプション」で「ワイヤレス デバッグ」（Wi-Fi接続時）をオンにし、その項目を開いて「ペアリングコードでデバイスをペアリング」をタップします。\n3. コードの画面を閉じずに、Bifrostの通知に6桁のコードを入力します。</string>
     <string name="elevated_open_developer">開発者向けオプションを開く</string>
-    <string name="elevated_pair_title">NectarLinkをワイヤレス デバッグとペアリング</string>
+    <string name="elevated_pair_title">Bifrostをワイヤレス デバッグとペアリング</string>
     <string name="elevated_pair_text">「ワイヤレス デバッグ」で「ペアリングコードでデバイスをペアリング」をタップし、ここにコードを入力してください。</string>
     <string name="elevated_pair_action">コードを入力</string>
     <string name="elevated_pair_collapsed">この通知を下にスワイプし（Xiaomi製スマートフォンの場合は長押し）、「コードを入力」をタップしてください。</string>
@@ -170,7 +170,7 @@
     <string name="transfer_pause">一時停止</string>
     <string name="transfer_resume">再開</string>
     <string name="transfer_paused_progress">一時停止中 · %1$s / %2$s</string>
-    <string name="transfer_received_from">%1$s から · Download/Nectarlink 内</string>
+    <string name="transfer_received_from">%1$s から · Download/Bifrost 内</string>
     <string name="transfer_app_received_from">%1$s から · タップしてインストール</string>
     <string name="transfer_install">インストール</string>
     <string name="transfer_sent_to">%1$s に送信済み</string>
@@ -193,7 +193,7 @@
     <string name="clip_empty">クリップボードにテキストや画像はありません。</string>
     <string name="clip_image_too_large">その画像は大きすぎて送信できません。</string>
     <string name="clip_image_unreadable">その画像は読み取れません。</string>
-    <string name="clip_image_unsupported">画像を送信するには、%1$s で NectarLink を更新してください。</string>
+    <string name="clip_image_unsupported">画像を送信するには、%1$s で Bifrost を更新してください。</string>
     <string name="clip_nothing_shared">送信するテキストはありません。</string>
     <string name="clipboard_history_title">クリップボード履歴</string>
     <string name="clipboard_history_subtitle">PCとの直近50件のクリップ。このスマートフォン上で暗号化して保存されています。</string>
@@ -225,20 +225,20 @@
     <string name="clip_action_track">追跡</string>
     <string name="clip_action_email">メール</string>
     <string name="background_title">バックグラウンドでも連絡可能な状態を維持</string>
-    <string name="background_text">Androidがバッテリー節約のためNectarLinkを一時停止しているため、PCから接続できません。バックグラウンドで動作させたままにしてください。</string>
+    <string name="background_text">Androidがバッテリー節約のためBifrostを一時停止しているため、PCから接続できません。バックグラウンドで動作させたままにしてください。</string>
     <string name="background_on">バックグラウンドでの接続維持を許可</string>
     <string name="settings_background_title">バックグラウンドとバッテリー</string>
     <string name="settings_run_in_background">バックグラウンドで動作する</string>
-    <string name="settings_run_in_background_hint">このスマートフォンをPCから操作可能な状態に保ちます。オフの状態では、NectarLinkは起動中のみ接続され、通知は表示されなくなります。</string>
+    <string name="settings_run_in_background_hint">このスマートフォンをPCから操作可能な状態に保ちます。オフの状態では、Bifrostは起動中のみ接続され、通知は表示されなくなります。</string>
     <string name="home_background_off_title">バックグラウンド接続はオフです</string>
-    <string name="home_background_off_text">NectarLinkは、アプリが開いている間のみ接続されます。このスマートフォンをPCから操作できるようにするには、オンにしてください。</string>
+    <string name="home_background_off_text">Bifrostは、アプリが開いている間のみ接続されます。このスマートフォンをPCから操作できるようにするには、オンにしてください。</string>
     <string name="battery_open_oem_settings">バッテリー設定</string>
-    <string name="battery_guide_samsung">Samsung端末の場合：「アプリ情報」＞「バッテリー」を開き、「制限なし」を選択します。次に、「デバイスケア」＞「バッテリー」＞「バックグラウンド使用の制限」で、NectarLinkがスリープ状態にならないように設定してください。</string>
-    <string name="battery_guide_xiaomi">Xiaomi / HyperOS / MIUI の場合：NectarLink の「自動起動」をオンにし、「アプリ情報」＞「バッテリー セーバー」で「制限なし」を選択してください。</string>
+    <string name="battery_guide_samsung">Samsung端末の場合：「アプリ情報」＞「バッテリー」を開き、「制限なし」を選択します。次に、「デバイスケア」＞「バッテリー」＞「バックグラウンド使用の制限」で、Bifrostがスリープ状態にならないように設定してください。</string>
+    <string name="battery_guide_xiaomi">Xiaomi / HyperOS / MIUI の場合：Bifrost の「自動起動」をオンにし、「アプリ情報」＞「バッテリー セーバー」で「制限なし」を選択してください。</string>
     <string name="battery_guide_oneplus">OnePlus / OxygenOS の場合：アプリ情報 › バッテリー使用量を開き、「バックグラウンド動作を許可」と「自動起動を許可」をオンにします。</string>
     <string name="battery_guide_oppo_realme">Oppo / Realmeの場合：アプリ情報 › バッテリー使用量を開き、「バックグラウンド動作を許可」と「自動起動を許可」をオンにします。</string>
     <string name="battery_guide_vivo">Vivo / Funtouch / OriginOS の場合：アプリ情報を開く › バッテリー › 「制限なし（バックグラウンドでの電力使用量が多い）」を選択し、自動起動を許可してください。</string>
-    <string name="battery_guide_huawei">Huawei / Honorの場合：アプリ起動（電話管理）を開く › 「NectarLinkの自動管理」をオフにし、「自動起動」「セカンダリ起動」「バックグラウンド実行」はオンのままにする。</string>
+    <string name="battery_guide_huawei">Huawei / Honorの場合：アプリ起動（電話管理）を開く › 「Bifrostの自動管理」をオフにし、「自動起動」「セカンダリ起動」「バックグラウンド実行」はオンのままにする。</string>
     <string name="battery_guide_pixel">Pixelの場合：アプリ情報を開く › アプリのバッテリー使用量 › 「バックグラウンドでの使用を許可」をタップし、「制限なし」を選択します。</string>
     <string name="action_manage">管理</string>
     <string name="action_app_info">アプリ情報</string>
@@ -247,11 +247,11 @@
     <string name="hive_invite_text">チャコールまたは温かいワックスに蜂蜜を添え、アプリの背景には動く蜂の巣を配置。設定からいつでも変更可能です。</string>
     <string name="hive_invite_try">Hiveを試す</string>
     <string name="hive_invite_dismiss">今はしない</string>
-    <string name="star_channel">NectarLinkプロジェクト</string>
-    <string name="star_title">NectarLinkはいかがですか？</string>
+    <string name="star_channel">Bifrostプロジェクト</string>
+    <string name="star_title">Bifrostはいかがですか？</string>
     <string name="star_text">タップしてGitHubでスターを付けてください。他の人が見つけやすくなります。</string>
-    <string name="support_title">NectarLinkを支援</string>
-    <string name="support_body">NectarLinkは無料かつオープンソースです。もし日々の生活が少しでも便利になったなら、ぜひ活動の継続にご協力ください。ありがとうございます！</string>
+    <string name="support_title">Bifrostを支援</string>
+    <string name="support_body">Bifrostは無料かつオープンソースです。もし日々の生活が少しでも便利になったなら、ぜひ活動の継続にご協力ください。ありがとうございます！</string>
     <string name="support_action">サポート</string>
     <string name="settings_comb_motion">蜂の巣のアニメーション</string>
     <string name="settings_comb_motion_hint">ハニカムは呼吸し、脈動します。「アニメーションの無効化」または「バッテリー セーバー」がオンの状態では、静止したままになります。</string>
@@ -260,10 +260,10 @@
     <string name="mode_system">システム</string>
     <string name="mode_light">ライト</string>
     <string name="mode_dark">ダーク</string>
-    <string name="about_version">NectarLink %1$s</string>
+    <string name="about_version">Bifrost %1$s</string>
     <string name="unpair_title">%1$sのペアリングを解除しますか？</string>
     <string name="unpair_text">両方のデバイスから互いのペアリング情報が削除されます。いつでも再度ペアリングできます。</string>
-    <string name="core_failed">NectarLinkを起動できませんでした: %1$s</string>
+    <string name="core_failed">Bifrostを起動できませんでした: %1$s</string>
 
     <!-- Actions -->
     <string name="action_pair">ペアリング</string>
@@ -285,21 +285,21 @@
     <string name="action_pair_new">別のPCとペアリングする</string>
     <string name="action_refresh">更新</string>
     <string name="action_update">更新</string>
-    <string name="update_title">NectarLink %1$s が利用可能です</string>
+    <string name="update_title">Bifrost %1$s が利用可能です</string>
     <string name="update_text">最新の機能改善や修正が利用できます。</string>
     <string name="update_downloading">ダウンロード中…</string>
     <string name="update_downloading_progress">ダウンロード中 · %2$s の %1$s</string>
     <string name="update_waiting_network">接続待ちです。ダウンロードは中断したところから再開されます。</string>
     <string name="update_installing">インストールしています。Androidで確認を求められる場合があります。</string>
-    <string name="update_not_allowed">NectarLinkによるアップデートのインストールを許可してください。戻った時点でアップデートが続行されます。</string>
+    <string name="update_not_allowed">Bifrostによるアップデートのインストールを許可してください。戻った時点でアップデートが続行されます。</string>
     <string name="update_damaged">ダウンロードファイルが破損していたため、インストールできませんでした。もう一度お試しください。</string>
     <string name="update_offline">アップデートをダウンロードできませんでした。オンラインのときにもう一度お試しください。</string>
     <string name="update_install_failed">Androidでアップデートがインストールされませんでした。もう一度お試しください。</string>
     <string name="update_whats_new">新機能</string>
     <string name="update_check">アップデートを確認</string>
     <string name="update_checking">アップデートを確認中…</string>
-    <string name="update_up_to_date_version">NectarLink %1$s は最新の状態です。</string>
-    <string name="update_current_version">NectarLink %1$s を使用中です。</string>
+    <string name="update_up_to_date_version">Bifrost %1$s は最新の状態です。</string>
+    <string name="update_current_version">Bifrost %1$s を使用中です。</string>
     <string name="update_check_failed">アップデートを確認できませんでした。インターネット接続を確認してください。</string>
     <string name="action_lock_pc">PCをロック</string>
     <string name="action_unlock_pc">PCのロックを解除</string>
@@ -364,12 +364,12 @@
     </plurals>
     <string name="reconnect_forget">消去</string>
     <string name="reconnect_give_up_title">探すのをやめるまでの時間</string>
-    <string name="reconnect_give_up_body">この時間 PC に接続できないと、ネットワークが変わるか NectarLink を開くまで探すのをやめます。</string>
+    <string name="reconnect_give_up_body">この時間 PC に接続できないと、ネットワークが変わるか Bifrost を開くまで探すのをやめます。</string>
     <string name="reconnect_give_up_never">やめない</string>
     <string name="reconnect_give_up_15_min">15 分</string>
     <string name="reconnect_give_up_1_hour">1 時間</string>
     <string name="reconnect_give_up_4_hours">4 時間</string>
-    <string name="notification_stopped_looking">PC を探すのをやめました。NectarLink を開くと再び探します</string>
+    <string name="notification_stopped_looking">PC を探すのをやめました。Bifrost を開くと再び探します</string>
     <string name="notification_unknown_network">このネットワークでは PC を探していません</string>
     <string name="notification_not_paired">まだPCとペアリングされていません</string>
     <plurals name="transfer_files">
@@ -393,7 +393,7 @@
     <string name="settings_quiet_while_using_pc">PCの使用中は通知音を鳴らさない</string>
     <string name="settings_quiet_while_using_pc_hint">通知を表示するペアリング済みのPCを使用している間、スマートフォン側では通知音やバイブレーションを鳴らしません。</string>
     <string name="settings_hide_from_recents">最近使ったアプリから隠す</string>
-    <string name="settings_hide_from_recents_hint">NectarLinkを「最近使ったアプリ」画面に表示しないため、履歴をすべてクリアしても誤って終了されることがありません。</string>
+    <string name="settings_hide_from_recents_hint">Bifrostを「最近使ったアプリ」画面に表示しないため、履歴をすべてクリアしても誤って終了されることがありません。</string>
     <string name="settings_assist_on_demand">PCでスマートフォンを操作中のみアシストを有効にする</string>
     <string name="settings_assist_on_demand_hint">昇格を有効にすると、PCでこのスマートフォンの画面を表示中や文字入力中だけアシストがオンになり、操作を終えると少ししてからオフになります。ユーザー補助サービスが有効だと起動しないアプリ向けです。</string>
     <string name="settings_touchpad_sensitivity">タッチパッドの速度</string>
@@ -432,11 +432,11 @@
     <string name="remote_dictate_no_recognizer">このスマートフォンには音声認識が搭載されていません。</string>
     <string name="remote_dictate_no_speech">何も検出されませんでした。「音声入力」をタップまたは長押しして、もう一度お試しください。</string>
     <string name="remote_dictate_error">音声認識を完了できませんでした。「音声入力」をタップまたは長押しして、もう一度お試しください。</string>
-    <string name="remote_dictate_permission_needed">NectarLinkが%1$sに音声入力を行うには、マイクへのアクセス権限が必要です。</string>
+    <string name="remote_dictate_permission_needed">Bifrostが%1$sに音声入力を行うには、マイクへのアクセス権限が必要です。</string>
     <string name="remote_denied_title">%1$sの操作を許可する</string>
-    <string name="remote_denied_text">%1$s では、NectarLink のプロンプトまたは「設定」 › 「デバイス」で、このスマートフォンからの操作を許可してください。</string>
+    <string name="remote_denied_text">%1$s では、Bifrost のプロンプトまたは「設定」 › 「デバイス」で、このスマートフォンからの操作を許可してください。</string>
     <string name="remote_offline_text">%1$sは現在接続されていません。</string>
-    <string name="remote_unsupported_text">このスマートフォンから操作するには、%1$sでNectarLinkを更新してください。</string>
+    <string name="remote_unsupported_text">このスマートフォンから操作するには、%1$sでBifrostを更新してください。</string>
     <string name="remote_slide_next">次のスライド</string>
     <string name="remote_slide_prev">前へ</string>
     <string name="remote_slide_start">スライド開始</string>
@@ -490,7 +490,7 @@
     <string name="unlock_prompt_text">今この PC の前にいる場合のみ確認してください。</string>
     <string name="unlock_pc_toggle">指紋でこの PC のロックを解除</string>
     <string name="unlock_pc_toggle_hint">ここと PC の両方でオンにします。ロック解除のたびに指紋が必要です。</string>
-    <string name="unlock_prompt_directly_hint">通知をタップせずにすぐ指紋の確認を表示するには、NectarLink に「他のアプリの上に重ねて表示」を許可してください。</string>
+    <string name="unlock_prompt_directly_hint">通知をタップせずにすぐ指紋の確認を表示するには、Bifrost に「他のアプリの上に重ねて表示」を許可してください。</string>
     <string name="unlock_prompt_directly_action">許可</string>
     <string name="mic_pc_toggle_hint_auto">デフォルトでオン。このPCはマイクの使用をリクエストでき、すぐに有効になります。</string>
     <string name="start_without_asking_toggle">確認なしでカメラとマイクを開始</string>
@@ -504,7 +504,7 @@
     <string name="recorder_notification_recording">%1$s の録音中</string>
     <string name="recorder_notification_paused">録音一時停止中 (%1$s)</string>
     <string name="recorder_permission_title">マイクへのアクセスを許可する</string>
-    <string name="recorder_permission_text">NectarLinkは、%1$sに送信する音声メモを録音している間のみマイクを使用します。</string>
+    <string name="recorder_permission_text">Bifrostは、%1$sに送信する音声メモを録音している間のみマイクを使用します。</string>
     <string name="recorder_allow_mic">マイクを許可する</string>
     <string name="recorder_offline_hint">録音データはこのスマートフォンに保存され、%1$sが接続されると自動的に送信されます。</string>
     <string name="recorder_status_ready">%1$s の録音準備完了</string>
@@ -535,9 +535,9 @@
     <string name="deck_muted">ミュート</string>
     <string name="deck_live">ライブ</string>
     <string name="deck_volume_percent">%1$d%%</string>
-    <string name="deck_empty_page">このページにはまだタイルがありません。%1$s の NectarLink でタイルを追加してください。</string>
+    <string name="deck_empty_page">このページにはまだタイルがありません。%1$s の Bifrost でタイルを追加してください。</string>
     <string name="deck_commands_denied_title">%1$s でのコマンドを許可する</string>
-    <string name="deck_commands_denied_text">このスマートフォンでシェルコマンドを実行するには、NectarLink › 設定 › デバイスの %1$s で、このスマートフォンの「デッキコマンドを実行」をオンにしてください。</string>
+    <string name="deck_commands_denied_text">このスマートフォンでシェルコマンドを実行するには、Bifrost › 設定 › デバイスの %1$s で、このスマートフォンの「デッキコマンドを実行」をオンにしてください。</string>
     <string name="deck_hint">%1$sのデッキでタイルをカスタマイズする</string>
     <string name="pc_audio_volume">音量</string>
     <string name="pc_audio_mute">ミュート</string>
@@ -577,7 +577,7 @@
     <string name="webcam_request_title">%1$s がお使いのカメラを使用しようとしています</string>
     <string name="webcam_request_text">タップしてウェブカメラの操作画面を開き、配信を開始してください。</string>
     <string name="webcam_permission_title">カメラへのアクセスを許可する</string>
-    <string name="webcam_permission_text">NectarLinkは、%1$sに動画をストリーミングしている間だけカメラを使用します。</string>
+    <string name="webcam_permission_text">Bifrostは、%1$sに動画をストリーミングしている間だけカメラを使用します。</string>
     <string name="webcam_allow_camera">カメラを許可</string>
     <string name="webcam_status_connecting">カメラを%1$sに接続しています…</string>
     <string name="webcam_status_ready">%1$s へのストリーミング準備完了</string>
@@ -800,7 +800,7 @@
     <string name="widget_choose_pc">PCを選択</string>
     <string name="widget_power_offline">電源オプションは %1$s の接続中に表示されます。</string>
     <string name="widget_pc_no_pc">ペアリング済みのPCなし</string>
-    <string name="widget_pc_tap_to_pair">タップしてNectarLinkを開き、PCとペアリングする</string>
+    <string name="widget_pc_tap_to_pair">タップしてBifrostを開き、PCとペアリングする</string>
     <string name="widget_pc_connected">接続済み</string>
     <string name="widget_pc_offline">オフライン</string>
     <string name="widget_pc_waking">起動中…</string>
@@ -811,8 +811,8 @@
 
     <!-- Companion Device Manager proximity wake -->
     <string name="companion_wake_title">PCが近くにあるときに起動（コンパニオン デバイス）</string>
-    <string name="companion_wake_on">関連付け済み · PCが近くにあるとAndroidがNectarLinkを起動します</string>
-    <string name="companion_wake_off">PCを連携して、NectarLinkのBLEビーコンが範囲内にあるときにAndroidでNectarLinkを起動できるようにします。</string>
+    <string name="companion_wake_on">関連付け済み · PCが近くにあるとAndroidがBifrostを起動します</string>
+    <string name="companion_wake_off">PCを連携して、BifrostのBLEビーコンが範囲内にあるときにAndroidでBifrostを起動できるようにします。</string>
     <string name="companion_wake_associate">関連付け</string>
 
     <!-- Flick to Send sheet -->
@@ -829,9 +829,9 @@
     <string name="pc_files_downloading">%1$sをダウンロード中…</string>
     <string name="pc_files_saved">%1$s をダウンロードフォルダに保存しました</string>
     <string name="pc_files_failed">%1$s をダウンロードできませんでした</string>
-    <string name="pc_files_not_shared">%1$sのNectarLink設定で「ポケットの中のPC」をオンにしてください。</string>
+    <string name="pc_files_not_shared">%1$sのBifrost設定で「ポケットの中のPC」をオンにしてください。</string>
     <string name="pc_files_offline">%1$s は接続されていません。</string>
-    <string name="pc_files_update">%1$s で NectarLink を更新して、ファイルを閲覧してください。</string>
+    <string name="pc_files_update">%1$s で Bifrost を更新して、ファイルを閲覧してください。</string>
     <string name="pc_files_not_found">このフォルダはもう %1$s にはありません。</string>
     <string name="pc_files_error">%1$s のこのフォルダを表示できませんでした。もう一度お試しください。</string>
     <string name="pc_files_folder_downloads">ダウンロード</string>
@@ -847,7 +847,7 @@
     <string name="mirror_allow_pc_control">PCのマウス操作を許可する</string>
     <string name="action_open_controls">コントロール</string>
     <string name="remote_input_requested_title">お使いのPCがこのスマートフォンを操作しようとしました</string>
-    <string name="remote_input_requested_text">「ユーザー補助」の「NectarLink：PCから操作」をオンにすると、このスマートフォンでPCのマウスとキーボードが使用できるようになります。</string>
+    <string name="remote_input_requested_text">「ユーザー補助」の「Bifrost：PCから操作」をオンにすると、このスマートフォンでPCのマウスとキーボードが使用できるようになります。</string>
     <string name="permissions_setup_title">権限と設定（残り %1$d）</string>
     <string name="permissions_setup_subtitle">通知、通話、テキストメッセージ、写真、およびバックグラウンドアクセス</string>
     <string name="clipboard_preview_hidden">••••••••••••</string>
@@ -936,10 +936,10 @@
 
     <string name="walkthrough_perm_access_title">アシスト</string>
     <string name="walkthrough_perm_access_does">ミラーリングしたスマートフォンの画面を、PCからマウスとキーボードで操作できます。</string>
-    <string name="walkthrough_perm_access_requires">Androidでは、NectarLinkのユーザー補助サービスまたは昇格が必要です。</string>
+    <string name="walkthrough_perm_access_requires">Androidでは、Bifrostのユーザー補助サービスまたは昇格が必要です。</string>
 
     <string name="walkthrough_pair_title">PCとペアリングする</string>
-    <string name="walkthrough_pair_subtitle">PCでNectarLinkを開いてください。QRコードをスキャンするか、以下からPCを選択してください。</string>
+    <string name="walkthrough_pair_subtitle">PCでBifrostを開いてください。QRコードをスキャンするか、以下からPCを選択してください。</string>
     <string name="walkthrough_pair_ready_title">ペアリング済みのPC</string>
     <string name="walkthrough_pair_badge_paired">ペアリング済み</string>
     <string name="walkthrough_pair_device_online">%1$s · 接続済み</string>
@@ -978,7 +978,7 @@
     <string name="walkthrough_power_elevated_step3">3. ワイヤレス デバッグをオンにし、「ペアリングコードでデバイスをペアリング」をタップして、通知に表示される6桁のコードを入力してください。</string>
 
     <string name="walkthrough_done_title">セットアップ完了</string>
-    <string name="walkthrough_done_subtitle">NectarLinkの準備が整いました。「設定」＞「バージョン情報」から、いつでもこのガイドを再表示できます。</string>
+    <string name="walkthrough_done_subtitle">Bifrostの準備が整いました。「設定」＞「バージョン情報」から、いつでもこのガイドを再表示できます。</string>
     <string name="walkthrough_done_summary_heading">ご利用環境</string>
     <string name="walkthrough_done_paired_label">ペアリング済みのPC</string>
     <string name="walkthrough_done_no_pc">まだなし · ホームでいつでもペアリング可能</string>
@@ -990,7 +990,7 @@
     <string name="walkthrough_done_no_permissions">まだ付与されていません</string>
     <string name="walkthrough_done_try_heading">まずはお試しください</string>
     <string name="walkthrough_done_try_1">1. テキストをコピーし、「クリップボードを送信」タイルをタップしてPCに貼り付けます。</string>
-    <string name="walkthrough_done_try_2">2. Androidの「共有」から、任意のファイルやリンクをNectarLinkに共有します。</string>
+    <string name="walkthrough_done_try_2">2. Androidの「共有」から、任意のファイルやリンクをBifrostに共有します。</string>
 
     <!-- Features Guide Chrome -->
     <string name="guide_back">戻る</string>
@@ -1052,12 +1052,12 @@
     <string name="guide_notif_summary">スマートフォンでの通知をPCで確認したり、消去したり、その場で返信したりできます。</string>
     <string name="guide_notif_where">設定 › 権限 › 通知</string>
     <string name="guide_notif_needs">通知へのアクセス、PCの通知切り替えオン</string>
-    <string name="guide_notif_need_1">NectarLinkでAndroidの「通知へのアクセス」が有効になっていること。</string>
+    <string name="guide_notif_need_1">BifrostでAndroidの「通知へのアクセス」が有効になっていること。</string>
     <string name="guide_notif_need_2">Android 13以降でサイドロードした場合は、「アプリ情報」で「制限付き設定を許可」が有効になっていること。</string>
     <string name="guide_notif_need_3">PCがペアリング済みでオンライン状態です。</string>
     <string name="guide_notif_phone_1">「設定」＞「権限」＞「通知」を開き、「許可」をタップします。</string>
-    <string name="guide_notif_phone_2">Androidの「通知へのアクセス」でNectarLinkをオンにします。</string>
-    <string name="guide_notif_pc_1">スマートフォンの通知を、PCの通知センターまたはNectarLinkウィンドウで確認できます。</string>
+    <string name="guide_notif_phone_2">Androidの「通知へのアクセス」でBifrostをオンにします。</string>
+    <string name="guide_notif_pc_1">スマートフォンの通知を、PCの通知センターまたはBifrostウィンドウで確認できます。</string>
     <string name="guide_notif_pc_2">カードに返信を入力して「送信」を押すか、「閉じる」で両方のデバイスから消去します。</string>
     <string name="guide_notif_opt_1">許可 / 管理：Androidの通知へのアクセス設定を開きます。</string>
     <string name="guide_notif_opt_2">PCごとの通知切り替え：ペアリング済みのPCが通知を受信するかどうかを制御します。</string>
@@ -1116,7 +1116,7 @@
     <string name="guide_clip_needs">ペアリング済みのPC（スマートフォン→PCのバックグラウンド同期を自動化するには昇格が必要）</string>
     <string name="guide_clip_need_1">PCからスマートフォンへのクリップボード同期と「クリップボードを送信」タイルは、設定なしで利用できます。</string>
     <string name="guide_clip_need_2">昇格を設定すると、スマートフォンからPCへのクリップボード同期も自動で行われます。</string>
-    <string name="guide_clip_phone_1">スマートフォンでテキストや画像をコピーし、NectarLinkを開くか、「クリップボードを送信」タイルをタップしてください。</string>
+    <string name="guide_clip_phone_1">スマートフォンでテキストや画像をコピーし、Bifrostを開くか、「クリップボードを送信」タイルをタップしてください。</string>
     <string name="guide_clip_phone_2">ホーム画面の「クリップボード履歴」をタップすると、最近のクリップを表示、ピン留め、コピー、または削除できます。</string>
     <string name="guide_clip_pc_1">PC上のテキストや画像をコピーして、スマートフォンのクリップボードに送信します。</string>
     <string name="guide_clip_opt_1">表示 / 非表示：ホーム画面で最新のクリッププレビューをマスクまたは表示します。</string>
@@ -1148,10 +1148,10 @@
     <string name="guide_files_need_1">ペアリング済みのPC（オフラインファイルは送信キューで最大7日間待機します）。</string>
     <string name="guide_files_phone_1">ホーム画面で、ペアリング済みのPCカードにある「ファイルを送信」または「フォルダを送信」をタップします。</string>
     <string name="guide_files_phone_2">ホーム画面の「転送」カードで、進行中の転送を一時停止、再開、またはキャンセルできます。</string>
-    <string name="guide_files_pc_1">PCのNectarLinkウィンドウまたは画面上部の Nectar Island にファイルをドラッグしてください。</string>
+    <string name="guide_files_pc_1">PCのBifrostウィンドウまたは画面上部の Bifrost Island にファイルをドラッグしてください。</string>
     <string name="guide_files_opt_1">ファイルを送信 / フォルダを送信：個別のファイルやフォルダ全体を転送します。</string>
     <string name="guide_files_opt_2">一時停止 / 再開：中断された転送を、完了済みのバイトを再送信することなく再開します。</string>
-    <string name="guide_files_privacy">ファイルはQUIC TLS 1.3とBLAKE3整合性検証を用いて、Download/Nectarlinkへストリーミングされます。</string>
+    <string name="guide_files_privacy">ファイルはQUIC TLS 1.3とBLAKE3整合性検証を用いて、Download/Bifrostへストリーミングされます。</string>
     <string name="guide_files_limits">1回あたり最大5,000ファイル。</string>
 
     <!-- 8. Send queue -->
@@ -1170,10 +1170,10 @@
     <!-- 9. Send to PC -->
     <string name="guide_share_title">PCに送信</string>
     <string name="guide_share_summary">あらゆるAndroidアプリから、システムの共有シート経由でリンク、テキスト、写真、またはドキュメントをPCに共有できます。</string>
-    <string name="guide_share_where">Android 共有シート › NectarLink で送信</string>
+    <string name="guide_share_where">Android 共有シート › Bifrost で送信</string>
     <string name="guide_share_needs">ペアリング済みのPC</string>
     <string name="guide_share_ext_1">1. スマートフォンの任意のブラウザ、ギャラリー、またはドキュメントアプリで「共有」をタップします。</string>
-    <string name="guide_share_ext_2">2. NectarLink（NectarLink で送信またはPCで開く）を選択します。</string>
+    <string name="guide_share_ext_2">2. Bifrost（Bifrost で送信またはPCで開く）を選択します。</string>
     <string name="guide_share_need_1">ペアリング済みのPCが1台以上。</string>
     <string name="guide_share_phone_1">Androidの「共有」から任意のリンクやファイルを共有し、対象のPCを選択してください。</string>
     <string name="guide_share_pc_1">リンクはPCの既定のブラウザで開き、ファイルは「ダウンロード」に保存されます。</string>
@@ -1190,7 +1190,7 @@
     <string name="guide_storage_need_2">「設定」›「デバイス」で、このPC向けに「エクスプローラーでこのスマートフォンのストレージを参照する」がオンになっていること。</string>
     <string name="guide_storage_phone_1">「設定」＞「権限」＞「写真と動画」で、すべてのファイルへのアクセスを許可するか、フォルダを選択してください。</string>
     <string name="guide_storage_phone_2">「設定」＞「デバイス」でPCのストレージスイッチをオンにします。</string>
-    <string name="guide_storage_pc_1">NectarLinkまたはPCのWindowsのエクスプローラーから、スマートフォンのストレージを開いてください。</string>
+    <string name="guide_storage_pc_1">BifrostまたはPCのWindowsのエクスプローラーから、スマートフォンのストレージを開いてください。</string>
     <string name="guide_storage_opt_1">すべてのファイルへのアクセス / 選択したフォルダのみ：ストレージ全体、または指定したSAFフォルダのみを共有。</string>
     <string name="guide_storage_privacy">ストレージの閲覧機能は、有効にするまですべてのPCでデフォルトでオフになっています。</string>
     <string name="guide_storage_limits">Androidは /Android/data 内のプライベートなアプリディレクトリへのアクセスをブロックします。</string>
@@ -1202,7 +1202,7 @@
     <string name="guide_pc_files_needs">ストレージ共有を有効にしたオンラインのペアリング済みのPC</string>
     <string name="guide_pc_files_need_1">フォルダを共有するオンラインのペアリング済みPC（ポケットの中のPC）。</string>
     <string name="guide_pc_files_phone_1">ホーム画面で、ペアリング済みのPCカードにある「PCのファイルを閲覧する」をタップし、任意のファイルをタップしてダウンロードします。</string>
-    <string name="guide_pc_files_pc_1">PC側のNectarLinkの設定で「ポケットの中のPC」をオンにしてください。</string>
+    <string name="guide_pc_files_pc_1">PC側のBifrostの設定で「ポケットの中のPC」をオンにしてください。</string>
     <string name="guide_pc_files_opt_1">PCファイル閲覧シート：PCのフォルダを移動し、ファイルを「ダウンロード」に保存します。</string>
     <string name="guide_pc_files_privacy">ダウンロードしたファイルは、スマートフォンの「ダウンロード」フォルダに保存されます。</string>
     <string name="guide_pc_files_limits">ペアリング済みのPCがオンラインである必要があります。</string>
@@ -1277,7 +1277,7 @@
     <string name="guide_webcam_needs">カメラ権限、オンラインのペアリング済みPC</string>
     <string name="guide_webcam_need_1">Androidでのカメラ権限と、オンラインでペアリング済みのPC。</string>
     <string name="guide_webcam_phone_1">ホーム画面で、ペアリング済みのPCカードにある「ウェブカメラ」をタップし、解像度とレンズを選択して、「ウェブカメラを起動」をタップします。</string>
-    <string name="guide_webcam_pc_1">NectarLinkで、PC上のライブカメラ映像を閲覧または録画できます。</string>
+    <string name="guide_webcam_pc_1">Bifrostで、PC上のライブカメラ映像を閲覧または録画できます。</string>
     <string name="guide_webcam_opt_1">カメラ切替 / ライト / ズーム / 解像度 (720p, 1080p, 4K)：ライブカメラの操作。</string>
     <string name="guide_webcam_privacy">ユーザーに知らせずひそかに起動することはなく、ストリーミング中は通知が表示され続けます。</string>
     <string name="guide_webcam_limits">1080p 60 fpsおよび4Kには、ハードウェアエンコーダーの対応と、高速なWi-FiまたはUSBが必要です。</string>
@@ -1289,7 +1289,7 @@
     <string name="guide_continuity_needs">カメラ権限、オンラインのペアリング済みPC</string>
     <string name="guide_continuity_need_1">Androidでのカメラ権限と、オンラインでペアリング済みのPC。</string>
     <string name="guide_continuity_phone_1">リクエスト通知またはバナーをタップし、写真を撮影するかドキュメントの角を調整して、「送信」をタップします。</string>
-    <string name="guide_continuity_pc_1">PC上のNectarLinkから「写真を撮る」または「ドキュメントをスキャン」を実行します。</string>
+    <string name="guide_continuity_pc_1">PC上のBifrostから「写真を撮る」または「ドキュメントをスキャン」を実行します。</string>
     <string name="guide_continuity_opt_1">角の調整 / ドキュメントの補正：スキャン画像のパースクロップとコントラスト強調。</string>
     <string name="guide_continuity_privacy">「写真を使用」または「スキャン送信」をタップしたときのみ、キャプチャが送信されます。</string>
     <string name="guide_continuity_limits">カメラのリクエストは、応答がない場合2分で期限切れとなります。</string>
@@ -1325,7 +1325,7 @@
     <string name="guide_assist_summary">ユーザー補助サービスを利用して、PCのマウスやキーボードでこのスマートフォンを操作（タップ、スワイプ、入力）できます。</string>
     <string name="guide_assist_where">設定 › 権限 › PCからの操作 › PCのマウスとキーボードを使用する</string>
     <string name="guide_assist_needs">ユーザー補助サービスが有効です</string>
-    <string name="guide_assist_need_1">Androidの設定で有効になっているNectarLinkユーザー補助サービス。</string>
+    <string name="guide_assist_need_1">Androidの設定で有効になっているBifrostユーザー補助サービス。</string>
     <string name="guide_assist_phone_1">「設定」›「権限」›「PCからの操作」を開き、「PCのマウスとキーボードを使用する」の下にある「許可」をタップします。</string>
     <string name="guide_assist_pc_1">PC上のスマートフォンのミラーウィンドウ内で、クリック、ドラッグ、スクロール、入力が可能です。</string>
     <string name="guide_assist_opt_1">入力を停止：ホームバナーからのリモートPCキーボード入力を終了します。</string>
@@ -1352,7 +1352,7 @@
     <string name="guide_deck_needs">オンラインのペアリング済みのPC</string>
     <string name="guide_deck_need_1">オンラインのペアリング済みPC。</string>
     <string name="guide_deck_phone_1">ホーム画面で、ペアリング済みのPCカードにある「デッキ」をタップし、任意のタイルをタップしてそのアクションを実行します。</string>
-    <string name="guide_deck_pc_1">PC版NectarLinkで、デッキのページやタイルをカスタマイズできます。</string>
+    <string name="guide_deck_pc_1">PC版Bifrostで、デッキのページやタイルをカスタマイズできます。</string>
     <string name="guide_deck_opt_1">全画面表示：デッキのグリッドをスマートフォンの画面に拡大表示します。</string>
     <string name="guide_deck_privacy">デッキのレイアウトやシステム統計情報は、スマートフォンとペアリング済みのPC間で共有されます。</string>
     <string name="guide_deck_limits">シェルコマンドタイルを使用するには、PC側でこのスマートフォン用の「デッキコマンドを実行」を有効にする必要があります。</string>
@@ -1374,7 +1374,7 @@
     <string name="guide_wake_summary">Wake-on-LANを使用して、ローカルネットワーク経由でペアリング済みのスリープ状態のPCを起動します。</string>
     <string name="guide_wake_where">ホーム › ペアリング済みPCカード › 起動</string>
     <string name="guide_wake_needs">BIOSおよびネットワーク アダプターでWake-on-LANを有効にしたペアリング済みPC</string>
-    <string name="guide_wake_need_1">NectarLinkがMACアドレスを認識できるよう、ペアリング済みのPCとLAN経由で少なくとも1回接続していること。</string>
+    <string name="guide_wake_need_1">BifrostがMACアドレスを認識できるよう、ペアリング済みのPCとLAN経由で少なくとも1回接続していること。</string>
     <string name="guide_wake_need_2">Windowsのネットワーク アダプター設定およびBIOS/UEFIでWake-on-LANが有効になっていること。</string>
     <string name="guide_wake_phone_1">ホーム画面でペアリング済みのPCがオフラインになっている場合は、そのカードにある「起動」をタップしてください。</string>
     <string name="guide_wake_pc_1">デバイス マネージャー › ネットワーク アダプター › 電源の管理で、Wake-on-LANパケットによるウェイクアップを有効にします。</string>
@@ -1391,10 +1391,10 @@
     <string name="guide_quick_need_2">サイレント モードとマナーモードには、サイレント モードへのアクセス権限が必要です。</string>
     <string name="guide_quick_need_3">スマートフォンの輝度制御には、画面の明るさに関する権限または昇格が必要です。</string>
     <string name="guide_quick_phone_1">ホーム画面のペアリング済みPCカードで「PCを鳴らす」「PCをロック」「スリープ」を使用するか、PCクイックアクションウィジェットを追加してください。</string>
-    <string name="guide_quick_pc_1">PC上のNectarLinkから、スマートフォンのサイレント モード、着信音、ライト、音量、明るさを切り替えます。</string>
+    <string name="guide_quick_pc_1">PC上のBifrostから、スマートフォンのサイレント モード、着信音、ライト、音量、明るさを切り替えます。</string>
     <string name="guide_quick_opt_1">サイレント モード / 画面の明るさ：「設定」 › 「権限」 › 「PCからの操作」で許可してください。</string>
     <string name="guide_quick_privacy">コマンドはTLS 1.3を用いてデバイスごとに認証されます。</string>
-    <string name="guide_quick_limits">PCのロックとスリープは、PC側のNectarLink設定 › デバイスでスマートフォンごとに切り替えられます。</string>
+    <string name="guide_quick_limits">PCのロックとスリープは、PC側のBifrost設定 › デバイスでスマートフォンごとに切り替えられます。</string>
 
     <!-- 27. Connect over mobile data -->
     <string name="guide_away_title">モバイルデータ通信で接続</string>
@@ -1419,7 +1419,7 @@
     <string name="guide_doctor_phone_1">「設定」›「権限」›「バックグラウンドとバッテリー」を開き、無制限のバッテリー使用を許可してください。</string>
     <string name="guide_doctor_phone_2">スマートフォンのメーカーがバックグラウンドアプリを制限している場合は、メーカーのバッテリー設定ガイドに従ってください。</string>
     <string name="guide_doctor_pc_1">PCで接続診断を開き、通信遅延、ポート、およびリンクの状態を確認してください。</string>
-    <string name="guide_doctor_opt_1">PCが近くにあるときに起動：PCを関連付けることで、Android端末がBLE範囲内にあるときにNectarLinkを起動します。</string>
+    <string name="guide_doctor_opt_1">PCが近くにあるときに起動：PCを関連付けることで、Android端末がBLE範囲内にあるときにBifrostを起動します。</string>
     <string name="guide_doctor_privacy">診断は、スマートフォンとペアリング済みのPC間でローカルに実行されます。</string>
     <string name="guide_doctor_limits">一部のスマートフォンメーカーのバッテリー セーバーは、「制限なし」に設定する必要があります。</string>
     <string name="pair_link_title">%1$sとペアリングしますか？</string>
@@ -1429,9 +1429,9 @@
     <string name="pair_link_unknown_pc">このデバイス</string>
     <string name="data_clear_failed">履歴の一部をクリアできませんでした。もう一度お試しください。</string>
     <string name="channel_updates">アップデート</string>
-    <string name="update_ready_title">NectarLink %1$s の準備ができました</string>
+    <string name="update_ready_title">Bifrost %1$s の準備ができました</string>
     <string name="update_ready_text">タップしてアップデートをインストールしてください。</string>
-    <string name="update_done_title">NectarLinkが%1$sに更新されました</string>
+    <string name="update_done_title">Bifrostが%1$sに更新されました</string>
     <string name="update_done_text">タップして開きます。PCは自動的に再接続されます。</string>
     <string name="update_auto_title">アップデートを自動的にインストールする</string>
     <string name="update_auto_text">GitHubからの新バージョンはバックグラウンドでインストールされます。</string>
@@ -1445,9 +1445,9 @@
 
     <string name="home_guide_title">ガイド</string>
     <string name="home_whats_new_guide">新着情報：機能ガイド</string>
-    <string name="home_guide_card_body">NectarLinkの全機能を確認したり、リアルタイムの権限をチェックしたり、「表示する」をタップして任意の操作画面へ直接移動したりできます。</string>
+    <string name="home_guide_card_body">Bifrostの全機能を確認したり、リアルタイムの権限をチェックしたり、「表示する」をタップして任意の操作画面へ直接移動したりできます。</string>
     <string name="home_no_pc_paired">まだペアリング済みのPCはありません</string>
-    <string name="home_no_pc_body">WindowsまたはLinux PCでNectarLinkを開き、QRコードまたはローカル検出でペアリングするか、セットアップガイドを再度開いてください。</string>
+    <string name="home_no_pc_body">WindowsまたはLinux PCでBifrostを開き、QRコードまたはローカル検出でペアリングするか、セットアップガイドを再度開いてください。</string>
     <string name="home_background_clipboard_title">バックグラウンドクリップボード＆フルコントロール</string>
     <string name="home_background_clipboard_body">バックグラウンドでクリップボードを同期し、ワイヤレス デバッグによるタッチ操作を有効にします。</string>
     <string name="home_section_screen">画面・カメラ・入力</string>
@@ -1501,24 +1501,24 @@
 
     <!-- Pause for banking apps -->
     <string name="banking_title">銀行アプリ用の一時停止</string>
-    <string name="banking_text">「開発者向けオプション」、「デバッグ」、または「ユーザー補助」サービスがオンになっていると、一部の銀行アプリが起動しません。対象アプリをここで選択すると、NectarLinkがアプリを開いている間はそれらの機能をオフにし、アプリを閉じると再びオンにします。</string>
+    <string name="banking_text">「開発者向けオプション」、「デバッグ」、または「ユーザー補助」サービスがオンになっていると、一部の銀行アプリが起動しません。対象アプリをここで選択すると、Bifrostがアプリを開いている間はそれらの機能をオフにし、アプリを閉じると再びオンにします。</string>
     <plurals name="banking_chosen">
         <item quantity="other">%1$d 個のアプリを選択済み</item>
     </plurals>
-    <string name="banking_needs_elevated">NectarLinkがこれらの設定を変更できるよう、昇格を一度設定する必要があります。</string>
-    <string name="banking_needs_usage">NectarLinkが銀行アプリの起動を検知できるよう、使用状況へのアクセスを許可してください。</string>
+    <string name="banking_needs_elevated">Bifrostがこれらの設定を変更できるよう、昇格を一度設定する必要があります。</string>
+    <string name="banking_needs_usage">Bifrostが銀行アプリの起動を検知できるよう、使用状況へのアクセスを許可してください。</string>
     <string name="banking_paused_now">銀行アプリのため一時停止中。</string>
     <string name="banking_choose">アプリを選択</string>
     <string name="banking_pick_title">銀行アプリ</string>
     <string name="banking_search">アプリを検索</string>
     <string name="banking_shortcut">ショートカットを追加</string>
-    <string name="banking_shortcut_hint">それでもアプリが開かない場合は、ショートカットから開いてください。NectarLinkが一旦一時停止してから開きます。</string>
+    <string name="banking_shortcut_hint">それでもアプリが開かない場合は、ショートカットから開いてください。Bifrostが一旦一時停止してから開きます。</string>
     <string name="banking_channel">銀行アプリ用の一時停止</string>
     <string name="banking_paused_title">銀行アプリで一時停止中</string>
-    <string name="banking_paused_text">開発者向けオプション、デバッグ、およびNectarLinkのユーザー補助サービスは、銀行アプリを閉じるまでオフになっています。</string>
+    <string name="banking_paused_text">開発者向けオプション、デバッグ、およびBifrostのユーザー補助サービスは、銀行アプリを閉じるまでオフになっています。</string>
     <string name="banking_turn_back_on">再度オンにする</string>
     <string name="action_done">完了</string>
-    <!-- The phone's name as PCs see it when NectarLink runs in another Android profile: "Pixel 9a (Work)". -->
+    <!-- The phone's name as PCs see it when Bifrost runs in another Android profile: "Pixel 9a (Work)". -->
     <string name="device_name_in_profile">%1$s (%2$s)</string>
     <string name="profile_work">仕事用</string>
     <string name="profile_other">2つ目のプロファイル</string>
@@ -1564,13 +1564,13 @@
     <string name="report_area_files">ファイルと写真</string>
     <string name="report_area_notifications">通知</string>
     <string name="report_area_other">その他</string>
-    <string name="report_other_hint">NectarLink のどの部分ですか？</string>
+    <string name="report_other_hint">Bifrost のどの部分ですか？</string>
     <string name="report_what">何が起きましたか？</string>
     <string name="report_what_hint">何をしたか、どうなると思ったか、実際にどうなったか。</string>
     <string name="report_just_now">たった今起きた</string>
     <string name="report_next">次へ</string>
     <string name="report_back">戻る</string>
-    <string name="report_public">これがレポートの内容のすべてです。GitHub で公開されます。NectarLink の名前、メッセージ、ファイル、番号、アドレスは含まれず、上に書いた内容だけが入ります。</string>
+    <string name="report_public">これがレポートの内容のすべてです。GitHub で公開されます。Bifrost の名前、メッセージ、ファイル、番号、アドレスは含まれず、上に書いた内容だけが入ります。</string>
     <string name="report_contact_warning">書いた内容にメールアドレスか電話番号が含まれているようです。レポートは公開されるので、共有するつもりでなければ戻って削除してください。</string>
     <string name="report_part_devices">デバイスについて</string>
     <string name="report_part_checks">チェック</string>
@@ -1584,7 +1584,7 @@
     <string name="report_sending">レポートを送信中</string>
     <string name="report_filed">送信しました。レポート #%1$d です。</string>
     <string name="report_queued">送信しました。まもなく登録されます。</string>
-    <string name="report_later">NectarLink がレポートサービスに接続できませんでした。後で自動的に送信します。</string>
+    <string name="report_later">Bifrost がレポートサービスに接続できませんでした。後で自動的に送信します。</string>
     <string name="report_limited">今日はこのネットワークからのレポートが多すぎます。「GitHub で開く」を使うか、明日送信してください。</string>
     <string name="report_failed">レポートを送信できませんでした。代わりに「GitHub で開く」を使ってください。</string>
     <string name="report_view">見る</string>
@@ -1602,12 +1602,12 @@
     <string name="report_reply_title">レポートに返信があります</string>
     <string name="report_closed_title">レポートがクローズされました</string>
     <string name="crash_card_sent">ありがとうございます。クラッシュレポートを送信しました</string>
-    <string name="crash_card_title">NectarLink が予期せず終了しました</string>
+    <string name="crash_card_title">Bifrost が予期せず終了しました</string>
     <string name="crash_card_failed">クラッシュレポートを送信できませんでした。「先に確認」から別の方法で送ってください。</string>
-    <string name="crash_card_body">クラッシュレポートは修正に役立ちます。NectarLink のどこで起きたかと使用中のバージョンだけで、個人的な情報は含まれません。</string>
+    <string name="crash_card_body">クラッシュレポートは修正に役立ちます。Bifrost のどこで起きたかと使用中のバージョンだけで、個人的な情報は含まれません。</string>
     <string name="crash_card_look">先に確認</string>
     <string name="crash_card_off">クラッシュについて尋ねない</string>
-    <string name="crash_card_fixed">このクラッシュは NectarLink %1$s で修正されています。アップデートして修正を適用してください。</string>
+    <string name="crash_card_fixed">このクラッシュは Bifrost %1$s で修正されています。アップデートして修正を適用してください。</string>
     <string name="crash_card_update">アップデート</string>
     <!-- What's new (#461) -->
     <string name="whats_new_dot">新しい変更</string>
@@ -1630,11 +1630,11 @@
     <string name="community_discord_title">Discord</string>
     <string name="community_discord_body">私たちのサーバーです。質問やアイデアの共有、新しいビルドのお試しをみんなで。</string>
     <string name="community_x_title">𝕏</string>
-    <string name="community_x_body">フォローしてください。NectarLink の次の機能や、ほかに作っているものを投稿しています。</string>
+    <string name="community_x_body">フォローしてください。Bifrost の次の機能や、ほかに作っているものを投稿しています。</string>
     <string name="community_github_title">GitHub</string>
     <string name="community_github_body">ソースコード、Issue、リリース。</string>
     <string name="community_invite_title">Discord で話しましょう</string>
-    <string name="community_invite_text">質問、アイデア、先行ビルド。NectarLink を作る人、使う人と一緒に。</string>
+    <string name="community_invite_text">質問、アイデア、先行ビルド。Bifrost を作る人、使う人と一緒に。</string>
     <string name="community_invite_join">Discord に参加</string>
     <string name="community_invite_later">今はしない</string>
     <string name="settings_daily_count_title">匿名の1日1回のカウントを送信</string>
@@ -1659,7 +1659,7 @@
     <string name="report_reply_later">送信できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="your_reports_title">送信したレポート</string>
     <string name="your_reports_check">返信を確認</string>
-    <string name="your_reports_intro">NectarLink から送信したレポートは、返信と一緒に 30 日間ここに残ります。GitHub アカウントがなくてもここから返信できます。返信はレポートと同じく GitHub で公開されます。</string>
+    <string name="your_reports_intro">Bifrost から送信したレポートは、返信と一緒に 30 日間ここに残ります。GitHub アカウントがなくてもここから返信できます。返信はレポートと同じく GitHub で公開されます。</string>
     <string name="your_reports_none">このスマホからはまだレポートを送信していません。</string>
     <string name="your_reports_waiting">登録待ち</string>
     <string name="your_reports_closed">レポート #%1$d · クローズ済み</string>
@@ -1668,7 +1668,7 @@
     <string name="your_reports_on_github">GitHub で見る</string>
     <string name="your_reports_load_failed">返信を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="your_reports_no_answers">まだ返信はありません。返信があると通知が届きます。</string>
-    <string name="your_reports_reply_on_github">このレポートは NectarLink から返信できるようになる前に送信されたため、GitHub で返信してください。</string>
+    <string name="your_reports_reply_on_github">このレポートは Bifrost から返信できるようになる前に送信されたため、GitHub で返信してください。</string>
     <string name="your_reports_reply_sent">送信しました。レポートに追加されました。</string>
     <string name="your_reports_sending">送信中</string>
     <string name="your_reports_send">送信</string>

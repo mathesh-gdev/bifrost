@@ -5,7 +5,7 @@ Windows Dynamic Island overlay and phone bridge built with **Tauri 2**, **React 
 ## Layout
 
 - `src/` — Pill overlay UI, module views (Media, Timer, Notifications, Volume, Clipboard, File Shelf, Mirror, Settings), and hooks.
-- `src-tauri/` — Rust Tauri backend integrating `nectarlink-core`, Windows SMTC media controls, Win32 clipboard/window hooks, and overlay positioning.
+- `src-tauri/` — Rust Tauri backend integrating `bifrost-core`, Windows SMTC media controls, Win32 clipboard/window hooks, and overlay positioning.
 - `public/` — Static PNG logos (`bifrost-192.png`, `bifrost-512.png`) and bundled fonts.
 
 ## Scripts
@@ -20,4 +20,4 @@ npm run tauri build  # Produce Windows installers/executable
 
 ## License
 
-Licensed under the [MIT License](LICENSE), adapted from PILLAR (`warpirate/pillar-dynamic-island-for-windows`).
+Licensed under the [MIT License](LICENSE), adapted from BIFROST (`warpirate/bifrost-dynamic-island-for-windows`).

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
+[bindings.kotlin]
+package_name = "app.bifrost.core"
+cdylib_name = "bifrost_ffi"

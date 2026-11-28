@@ -30,16 +30,16 @@
 # UniFFI generated bindings & callback interfaces (Platform, EventHandler, etc.)
 -keep class uniffi.** { *; }
 -keep interface uniffi.** { *; }
--keep class app.nectarlink.core.** { *; }
--keep interface app.nectarlink.core.** { *; }
+-keep class app.bifrost.core.** { *; }
+-keep interface app.bifrost.core.** { *; }
 
-# InputServer is invoked via app_process from adb/root shell (`app.nectarlink.android.elevated.InputServer`)
--keep class app.nectarlink.android.elevated.InputServer {
+# InputServer is invoked via app_process from adb/root shell (`app.bifrost.android.elevated.InputServer`)
+-keep class app.bifrost.android.elevated.InputServer {
     public static void main(java.lang.String[]);
 }
--keep class app.nectarlink.android.elevated.SurfaceControl { *; }
+-keep class app.bifrost.android.elevated.SurfaceControl { *; }
 # Shizuku creates the Elevated service by name, with a Context (ShizukuShell.kt).
--keep class app.nectarlink.android.elevated.ShizukuShell {
+-keep class app.bifrost.android.elevated.ShizukuShell {
     public <init>(android.content.Context);
 }
 
@@ -47,5 +47,5 @@
 -keep class org.conscrypt.** { *; }
 -dontwarn org.conscrypt.**
 
-# Custom ROM Nectarlink Services AIDL contract
--keep class app.nectarlink.services.** { *; }
+# Custom ROM Bifrost Services AIDL contract
+-keep class app.bifrost.services.** { *; }

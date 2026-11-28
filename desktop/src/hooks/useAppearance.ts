@@ -38,16 +38,16 @@ export function hexToRgba(hex: string, alpha: number): string {
 // Migrate old localStorage settings to Rust backend on first load
 async function migrateLocalStorage(): Promise<Partial<AppearanceSettings> | null> {
   try {
-    const stored = localStorage.getItem("pillar-appearance");
+    const stored = localStorage.getItem("bifrost-appearance");
     if (stored) {
       const parsed = JSON.parse(stored);
-      localStorage.removeItem("pillar-appearance");
-      localStorage.removeItem("pillar-pill-mode");
+      localStorage.removeItem("bifrost-appearance");
+      localStorage.removeItem("bifrost-pill-mode");
       return parsed;
     }
-    const oldMode = localStorage.getItem("pillar-pill-mode");
+    const oldMode = localStorage.getItem("bifrost-pill-mode");
     if (oldMode === "island" || oldMode === "notch") {
-      localStorage.removeItem("pillar-pill-mode");
+      localStorage.removeItem("bifrost-pill-mode");
       return { mode: oldMode };
     }
   } catch { /* ignore */ }

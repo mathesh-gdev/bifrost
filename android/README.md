@@ -1,6 +1,6 @@
 # Bifrost for Android
 
-Native Android companion and Dynamic Island overlay built with **Kotlin**, **Jetpack Compose**, and the shared Rust core (`core/nectarlink-ffi` via UniFFI).
+Native Android companion app built with **Kotlin**, **Jetpack Compose**, and the shared Rust core (`core/bifrost-ffi` via UniFFI).
 
 ## Prerequisites
 
@@ -24,9 +24,8 @@ From `android/`:
 
 ## Key Components
 
-- **Dynamic Island Overlay (`service/OverlayService`)**: Top-center system overlay with island/notch styling, accent color customization, media waveform tap-to-open, custom timer ring progress, and notification toast expansion.
 - **Core Bridge (`core/`)**: Owns the Rust peer node (`Core`), state reducer (`CoreState`), and secure Android Keystore identity protection.
-- **Notifications (`notifications/`)**: Notification listener mirroring Android alerts to PC with inline action/reply forwarding and per-app filtering.
+- **Notifications (`notifications/`, `links/`)**: Mirrors Android notifications to PC with inline action/reply forwarding, and posts incoming PC notifications and clipboard alerts as native Android notifications.
 - **Clipboard & Files (`clipboard/`, `files/`)**: Share-sheet/Quick Settings clipboard sync and received file publishing.
 - **Media & Foreground Connection (`media/`, `service/ConnectionService`)**: Media session mirroring and persistent local-network connection service.
 
@@ -34,8 +33,8 @@ From `android/`:
 
 No signing keystores or passwords are stored in this repository. For signed release builds, set:
 
-- `NECTARLINK_KEYSTORE` — path to the `.jks` keystore file
-- `NECTARLINK_KEYSTORE_PASSWORD` — keystore password
+- `BIFROST_KEYSTORE` — path to the `.jks` keystore file
+- `BIFROST_KEYSTORE_PASSWORD` — keystore password
 
 ## License
 

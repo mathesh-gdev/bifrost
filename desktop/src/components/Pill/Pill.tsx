@@ -410,13 +410,13 @@ export function Pill() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--pillar-surface-primary", themeTokens.surfacePrimary);
-    root.style.setProperty("--pillar-surface-secondary", themeTokens.surfaceSecondary);
-    root.style.setProperty("--pillar-border", themeTokens.borderColor);
-    root.style.setProperty("--pillar-text", themeTokens.textPrimary);
-    root.style.setProperty("--pillar-text-muted", themeTokens.textMuted);
-    root.style.setProperty("--pillar-accent", themeTokens.accent);
-    root.style.setProperty("--pillar-shadow", themeTokens.shadow);
+    root.style.setProperty("--bifrost-surface-primary", themeTokens.surfacePrimary);
+    root.style.setProperty("--bifrost-surface-secondary", themeTokens.surfaceSecondary);
+    root.style.setProperty("--bifrost-border", themeTokens.borderColor);
+    root.style.setProperty("--bifrost-text", themeTokens.textPrimary);
+    root.style.setProperty("--bifrost-text-muted", themeTokens.textMuted);
+    root.style.setProperty("--bifrost-accent", themeTokens.accent);
+    root.style.setProperty("--bifrost-shadow", themeTokens.shadow);
   }, [themeTokens]);
 
   // Clock ticks whenever pill is shown (after boot) so time is always correct
@@ -943,7 +943,7 @@ export function Pill() {
         overflow: "visible",
         background: isBooting && bootPhase === "dot"
           ? "radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(200,200,200,0.6) 100%)"
-          : `linear-gradient(135deg, var(--pillar-surface-primary) 0%, var(--pillar-surface-secondary) 60%, rgba(15, 15, 18, 0.95) 100%)`,
+          : `linear-gradient(135deg, var(--bifrost-surface-primary) 0%, var(--bifrost-surface-secondary) 60%, rgba(15, 15, 18, 0.95) 100%)`,
         border: `1px solid ${themeTokens.borderColor}`,
       }}
       initial={{ opacity: 0, scale: 0 }}
@@ -1205,13 +1205,13 @@ export function Pill() {
           className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B]/95 backdrop-blur-md px-3 py-2 cursor-pointer"
           style={{
             top: "calc(100% + 10px)",
-            borderColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 40%, transparent)",
+            borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
           }}
         >
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span
               className="font-display uppercase tracking-wider"
-              style={{ color: "var(--pillar-accent, #22D3EE)" }}
+              style={{ color: "var(--bifrost-accent, #22D3EE)" }}
             >
               {bifrost.latestTransfer.direction === "outgoing"
                 ? bifrost.latestTransfer.status === "done"
@@ -1235,7 +1235,7 @@ export function Pill() {
             <div
               className="h-full transition-all duration-150"
               style={{
-                backgroundColor: "var(--pillar-accent, #22D3EE)",
+                backgroundColor: "var(--bifrost-accent, #22D3EE)",
                 width: `${
                   bifrost.latestTransfer.total > 0
                     ? Math.min(100, Math.round((bifrost.latestTransfer.done / bifrost.latestTransfer.total) * 100))

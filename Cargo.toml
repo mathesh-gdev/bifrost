@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
 members = [
-    "core/nectarlink-adb",
-    "core/nectarlink-protocol",
-    "core/nectarlink-core",
-    "core/nectarlink-ffi",
+    "core/bifrost-adb",
+    "core/bifrost-protocol",
+    "core/bifrost-core",
+    "core/bifrost-ffi",
     "desktop/src-tauri",
 ]
 exclude = ["third_party", "_upstream"]
@@ -13,13 +13,13 @@ exclude = ["third_party", "_upstream"]
 version = "0.1.5"
 edition = "2024"
 rust-version = "1.97"
-authors = ["Bifrost contributors", "The NectarLink contributors"]
+authors = ["Bifrost contributors", "The Bifrost contributors"]
 repository = "https://github.com/mathesh-gdev/bifrost"
 
 [workspace.dependencies]
-nectarlink-adb = { path = "core/nectarlink-adb", version = "0.1.5" }
-nectarlink-protocol = { path = "core/nectarlink-protocol", version = "0.1.5" }
-nectarlink-core = { path = "core/nectarlink-core", version = "0.1.5" }
+bifrost-adb = { path = "core/bifrost-adb", version = "0.1.5" }
+bifrost-protocol = { path = "core/bifrost-protocol", version = "0.1.5" }
+bifrost-core = { path = "core/bifrost-core", version = "0.1.5" }
 
 blake3 = "1"
 bytes = "1"

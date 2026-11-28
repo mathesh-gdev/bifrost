@@ -40,7 +40,7 @@ interface UseNotificationsReturn {
 
 /** Fallback poll interval (ms) when not using real-time events; only used if backend doesn't emit notification-changed. */
 const FALLBACK_POLL_MS = 30_000;
-const NOTIFICATION_HISTORY_KEY = "pillar_notification_history_v1";
+const NOTIFICATION_HISTORY_KEY = "bifrost_notification_history_v1";
 const MAX_NOTIFICATION_HISTORY = 200;
 
 export function useNotifications(pollInterval = FALLBACK_POLL_MS): UseNotificationsReturn {

@@ -349,7 +349,7 @@ function ToastCard({
           {/* Subtle accent unread indicator line */}
           <div
             className="h-[2px] w-10 rounded-full mt-1 mb-0.5 opacity-75"
-            style={{ backgroundColor: "var(--pillar-accent, #22D3EE)" }}
+            style={{ backgroundColor: "var(--bifrost-accent, #22D3EE)" }}
           />
 
           <motion.h4
@@ -399,9 +399,9 @@ function ToastCard({
                     style={
                       act.reply
                         ? {
-                            borderColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 40%, transparent)",
-                            backgroundColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 16%, transparent)",
-                            color: "var(--pillar-accent, #22D3EE)",
+                            borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
+                            backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 16%, transparent)",
+                            color: "var(--bifrost-accent, #22D3EE)",
                           }
                         : undefined
                     }
@@ -440,7 +440,7 @@ function ToastCard({
                     disabled={sending || !replyText.trim()}
                     onClick={() => void submitReply(replyOpenId)}
                     style={{
-                      backgroundColor: "var(--pillar-accent, #22D3EE)",
+                      backgroundColor: "var(--bifrost-accent, #22D3EE)",
                       color: "#09090B",
                     }}
                     className="h-7 px-2.5 rounded text-[10px] font-semibold disabled:opacity-40"

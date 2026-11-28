@@ -93,7 +93,7 @@ export function FileShelfModule({
         <div>
           <h3
             className="font-display text-[11px] tracking-wider uppercase"
-            style={{ color: "var(--pillar-accent, #22D3EE)" }}
+            style={{ color: "var(--bifrost-accent, #22D3EE)" }}
           >
             Drop &amp; File Shelf
           </h3>
@@ -109,7 +109,7 @@ export function FileShelfModule({
             title="Open Windows Downloads\Bifrost folder where incoming phone files are saved"
             className="h-7 px-2 rounded-md border border-white/10 bg-[#121216] hover:bg-white/10 text-zinc-300 text-[10px] font-medium flex items-center gap-1"
           >
-            <FolderOpen className="w-3 h-3" style={{ color: "var(--pillar-accent, #22D3EE)" }} />
+            <FolderOpen className="w-3 h-3" style={{ color: "var(--bifrost-accent, #22D3EE)" }} />
             Downloads
           </button>
           {items.length > 0 && (
@@ -124,8 +124,8 @@ export function FileShelfModule({
                     : "Pair and connect a phone first"
                 }
                 style={{
-                  backgroundColor: "var(--pillar-accent, #22D3EE)",
-                  borderColor: "var(--pillar-accent, #22D3EE)",
+                  backgroundColor: "var(--bifrost-accent, #22D3EE)",
+                  borderColor: "var(--bifrost-accent, #22D3EE)",
                   color: "#09090B",
                 }}
                 className="h-7 px-2.5 rounded-md border hover:opacity-90 disabled:opacity-40 text-[11px] font-semibold flex items-center gap-1"

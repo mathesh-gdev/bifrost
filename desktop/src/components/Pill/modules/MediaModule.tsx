@@ -20,7 +20,7 @@ export function MediaIndicator({ isPlaying }: MediaIndicatorProps) {
           className="w-0.5 rounded-full"
           style={{
             ...gpuLayerHints.transform,
-            backgroundColor: "var(--pillar-accent, #22D3EE)",
+            backgroundColor: "var(--bifrost-accent, #22D3EE)",
           }}
           animate={{
             height: isPlaying

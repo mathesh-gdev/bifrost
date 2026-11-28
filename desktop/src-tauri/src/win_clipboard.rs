@@ -1,6 +1,6 @@
 //! Real Windows clipboard listener (`AddClipboardFormatListener` on a hidden
 //! `HWND_MESSAGE` window), clipboard OS read/write helpers, loop prevention, and
-//! privacy pause controls wired to `nectarlink_core`.
+//! privacy pause controls wired to `bifrost_core`.
 
 use std::sync::{
     Mutex, OnceLock,
@@ -376,7 +376,7 @@ fn dispatch_captured_clip(app: AppHandle, clip: CapturedClip) {
         };
         let peers = node.paired_devices().unwrap_or_default();
         for peer in peers {
-            if !matches!(peer.link, nectarlink_core::LinkState::Online { .. }) {
+            if !matches!(peer.link, bifrost_core::LinkState::Online { .. }) {
                 continue;
             }
             match &clip {
@@ -407,8 +407,8 @@ pub fn get_clipboard_history(
         .map(|entry| ClipboardVaultItem {
             id: entry.id,
             kind: match entry.kind {
-                nectarlink_core::ClipboardItemKind::Text => "text".to_string(),
-                nectarlink_core::ClipboardItemKind::Image => "image".to_string(),
+                bifrost_core::ClipboardItemKind::Text => "text".to_string(),
+                bifrost_core::ClipboardItemKind::Image => "image".to_string(),
             },
             text: entry.text,
             mime: entry.mime,
@@ -434,14 +434,14 @@ pub async fn push_clipboard_to_phone(
 ) -> Result<(), String> {
     let node = state.node().ok_or_else(|| "Bifrost link not started".to_string())?;
     if let Some(pid) = peer_id {
-        let device: nectarlink_core::DeviceId =
+        let device: bifrost_core::DeviceId =
             pid.parse().map_err(|_| "Invalid device ID".to_string())?;
         node.send_clipboard(device, text).await.map_err(|e| e.to_string())?;
     } else {
         let peers = node.paired_devices().map_err(|e| e.to_string())?;
         let mut sent = false;
         for peer in peers {
-            if matches!(peer.link, nectarlink_core::LinkState::Online { .. }) {
+            if matches!(peer.link, bifrost_core::LinkState::Online { .. }) {
                 node.send_clipboard(peer.id, text.clone())
                     .await
                     .map_err(|e| e.to_string())?;

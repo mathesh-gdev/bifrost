@@ -7,7 +7,7 @@ import {
   type TaskItem,
 } from "../../types/productivity";
 
-export const PRODUCTIVITY_STORAGE_KEY = "pillar_productivity_state_v1";
+export const PRODUCTIVITY_STORAGE_KEY = "bifrost_productivity_state_v1";
 
 export function createEmptyProductivityState(): ProductivityState {
   return {

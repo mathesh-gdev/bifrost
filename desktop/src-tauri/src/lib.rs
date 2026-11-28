@@ -2050,11 +2050,11 @@ fn subscribe_notification_changed(
             Ok(_) => {
                 if attempt > 1 {
                     eprintln!(
-                        "[PILLAR] Subscribed to NotificationChanged after retry {}",
+                        "[BIFROST] Subscribed to NotificationChanged after retry {}",
                         attempt
                     );
                 } else {
-                    eprintln!("[PILLAR] Successfully subscribed to NotificationChanged");
+                    eprintln!("[BIFROST] Successfully subscribed to NotificationChanged");
                 }
                 return true;
             }
@@ -2070,11 +2070,11 @@ fn subscribe_notification_changed(
 
                 if is_not_found {
                     eprintln!(
-                        "[PILLAR] NotificationChanged not available on this system; using polling fallback"
+                        "[BIFROST] NotificationChanged not available on this system; using polling fallback"
                     );
                 } else {
-                    eprintln!("[PILLAR] Failed to subscribe to NotificationChanged: {:?}", e);
-                    eprintln!("[PILLAR] Notifications will still work via polling fallback");
+                    eprintln!("[BIFROST] Failed to subscribe to NotificationChanged: {:?}", e);
+                    eprintln!("[BIFROST] Notifications will still work via polling fallback");
                 }
                 return false;
             }

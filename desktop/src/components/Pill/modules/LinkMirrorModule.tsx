@@ -51,7 +51,7 @@ export function LinkMirrorModule({
         <div>
           <h3
             className="font-display text-[11px] tracking-wider uppercase"
-            style={{ color: "var(--pillar-accent, #22D3EE)" }}
+            style={{ color: "var(--bifrost-accent, #22D3EE)" }}
           >
             Phone Link & Mirror
           </h3>
@@ -74,9 +74,9 @@ export function LinkMirrorModule({
             onClick={pairing.active ? onCancelPairing : onStartQrPairing}
             disabled={busy}
             style={{
-              borderColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 40%, transparent)",
-              backgroundColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 15%, transparent)",
-              color: "var(--pillar-accent, #22D3EE)",
+              borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
+              backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 15%, transparent)",
+              color: "var(--bifrost-accent, #22D3EE)",
             }}
             className="h-7 px-2.5 rounded-md border flex items-center gap-1 text-[11px] font-medium transition-opacity hover:opacity-90"
           >

@@ -109,7 +109,7 @@ export function VolumeSlider({ volume, onVolumeChange, onMuteToggle }: VolumeSli
             className="h-full rounded-full"
             style={{
               width: `${displayLevel}%`,
-              backgroundColor: "var(--pillar-accent, #22D3EE)",
+              backgroundColor: "var(--bifrost-accent, #22D3EE)",
             }}
             animate={{ width: `${displayLevel}%` }}
             transition={{ duration: isDragging ? 0 : 0.1 }}

@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 
 export type PillMode = "island" | "notch";
 
-const STORAGE_KEY = "pillar-pill-mode";
+const STORAGE_KEY = "bifrost-pill-mode";
 
 export function usePillMode() {
   const [mode, setModeState] = useState<PillMode>(() => {

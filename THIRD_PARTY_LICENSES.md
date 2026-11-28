@@ -1,15 +1,15 @@
 # Third-Party Licenses & Notices
 
-Project Bifrost combines and adapts components from **NectarLink** and **PILLAR** under their respective open-source licenses.
+Project Bifrost combines and adapts components from **Bifrost** and **BIFROST** under their respective open-source licenses.
 
 ---
 
-## 1. NectarLink (`core/`, `android/`, `third_party/`, `assets/fonts/`)
+## 1. Bifrost (`core/`, `android/`, `third_party/`, `assets/fonts/`)
 
-Upstream repository: `https://github.com/thtbee/nectarlink`  
-Copyright (C) 2026 The NectarLink contributors.
+Upstream repository: `https://github.com/thtbee/bifrost`  
+Copyright (C) 2026 The Bifrost contributors.
 
-- **Core Rust libraries** (`core/nectarlink-protocol`, `core/nectarlink-core`, `core/nectarlink-adb`, `core/nectarlink-ffi`):  
+- **Core Rust libraries** (`core/bifrost-protocol`, `core/bifrost-core`, `core/bifrost-adb`, `core/bifrost-ffi`):  
   Licensed under the **Mozilla Public License 2.0 (MPL-2.0)** — see [LICENSES/MPL-2.0.txt](LICENSES/MPL-2.0.txt).
 - **Android application** (`android/`):  
   Licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)** with the additional app store permission in [LICENSES/APP-STORE-EXCEPTION.md](LICENSES/APP-STORE-EXCEPTION.md) — see [LICENSES/GPL-3.0-or-later.txt](LICENSES/GPL-3.0-or-later.txt).
@@ -20,15 +20,15 @@ Copyright (C) 2026 The NectarLink contributors.
 
 ---
 
-## 2. PILLAR (`desktop/`)
+## 2. BIFROST (`desktop/`)
 
-Upstream repository: `https://github.com/warpirate/pillar-dynamic-island-for-windows`  
+Upstream repository: `https://github.com/warpirate/bifrost-dynamic-island-for-windows`  
 Licensed under the **MIT License**:
 
 ```text
 MIT License
 
-Copyright (c) 2026 PILLAR (warpirate)
+Copyright (c) 2026 BIFROST (warpirate)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

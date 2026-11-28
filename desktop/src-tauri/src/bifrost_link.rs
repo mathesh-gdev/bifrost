@@ -1,4 +1,4 @@
-//! Bifrost Link engine: manages `nectarlink_core::Node`, QR/SAS pairing,
+//! Bifrost Link engine: manages `bifrost_core::Node`, QR/SAS pairing,
 //! paired phone devices, incoming phone notifications & calls, Windows toast
 //! forwarding (`desktop.notify`), and 60fps screen mirroring stream hosting.
 
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine;
-use nectarlink_core::{
+use bifrost_core::{
     ButtonAction, CallCommand, ConnectionPath, DECK_ACTIONS, DeckState, DesktopNotificationEvent,
     DeviceId, DeviceInfo, DeviceKind, Direction, DiscoveredDevice, FileSource, INPUT_INJECT,
     KeyMod, LinkState, MIRROR_VIEW, MirrorConfig, MirrorInput, MirrorSink, MirrorStart,
@@ -601,7 +601,7 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
                 }
             }
             Err(e) => {
-                eprintln!("[Bifrost] Failed to start NectarLink Node: {e}");
+                eprintln!("[Bifrost] Failed to start Bifrost Node: {e}");
             }
         }
     });
@@ -1464,7 +1464,7 @@ fn inject_windows_remote_input(input: RemoteInput) -> Result<(), String> {
         },
         RemoteInput::Laser { .. } | RemoteInput::Pad { .. } | RemoteInput::PadOff => Ok(()),
         RemoteInput::Gesture { gesture } => {
-            use nectarlink_core::TouchGesture;
+            use bifrost_core::TouchGesture;
             match gesture {
                 TouchGesture::Search => inject_windows_key_combo(&[KeyMod::Win], "s"),
                 TouchGesture::Notifications => inject_windows_key_combo(&[KeyMod::Win], "n"),

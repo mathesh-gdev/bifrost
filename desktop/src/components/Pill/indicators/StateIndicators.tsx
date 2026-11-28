@@ -13,9 +13,9 @@ interface StateIndicatorsProps {
 }
 
 const STATE_COLORS: Record<string, string> = {
-  timer_running: "var(--pillar-accent, #22D3EE)",
+  timer_running: "var(--bifrost-accent, #22D3EE)",
   timer_alert: "#ef4444",   // Red
-  media: "var(--pillar-accent, #3b82f6)",
+  media: "var(--bifrost-accent, #3b82f6)",
   notification: "#f59e0b",  // Amber
 };
 
@@ -129,7 +129,7 @@ export function TimerMiniProgress({
   isNotch = false,
   accentColor,
 }: TimerMiniProgressProps) {
-  const strokeColor = accentColor ?? "var(--pillar-accent, #22D3EE)";
+  const strokeColor = accentColor ?? "var(--bifrost-accent, #22D3EE)";
   const strokeWidth = 2;
   const padding = 1;
 

@@ -5,7 +5,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use nectarlink_core::{CallCommand, CallState};
+use bifrost_core::{CallCommand, CallState};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::bifrost_link::BifrostState;

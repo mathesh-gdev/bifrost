@@ -9,12 +9,12 @@
 
 ## Overview
 
-Bifrost connects a Windows desktop and an Android device directly on your local network or over USB without cloud servers or accounts. Both devices communicate over QUIC/TLS 1.3 via the shared Rust engine in `core/`, surfaced through an always-on-top Dynamic Island overlay on Windows and an interactive Dynamic Island overlay + companion app on Android.
+Bifrost connects a Windows desktop and an Android device directly on your local network or over USB without cloud servers or accounts. Both devices communicate over QUIC/TLS 1.3 via the shared Rust engine in `core/`, surfaced through an always-on-top Dynamic Island overlay on Windows and a native companion app with system notifications on Android.
 
 ### Key Capabilities
 
 - **Desktop Dynamic Island (`desktop/`)**: Media controls (Windows SMTC), custom focus timers, live notification center with inline reply, system and per-app volume control, shared clipboard history, file shelf, and screen mirroring.
-- **Android Companion & Dynamic Island (`android/`)**: Always-on-top Dynamic Island overlay with notification forwarding/replies, clipboard sync, media session bridge, screen mirroring, QR/PIN pairing, and per-app notification filtering.
+- **Android Companion (`android/`)**: Native Android app notifications for PC alerts, received files, and clipboard sync, plus notification forwarding/replies, media session bridge, screen mirroring, QR/PIN pairing, and per-app notification filtering.
 - **Shared Rust Core (`core/`)**: Peer discovery, QUIC/TLS 1.3 transport (`iroh`), pairing, encrypted protocol framing, ADB bridge helpers, and UniFFI Kotlin bindings.
 
 ---
@@ -28,10 +28,10 @@ bifrost/
 │   ├── brand/                # Application logo source artwork
 │   └── fonts/                # Bundled SIL OFL typography assets
 ├── core/
-│   ├── nectarlink-adb/       # ADB transport & wireless debugging helpers
-│   ├── nectarlink-core/      # Core peer node, state, clipboard, media & mirror engine
-│   ├── nectarlink-ffi/       # UniFFI bindings exposed to Android
-│   └── nectarlink-protocol/  # Wire framing and message schemas
+│   ├── bifrost-adb/       # ADB transport & wireless debugging helpers
+│   ├── bifrost-core/      # Core peer node, state, clipboard, media & mirror engine
+│   ├── bifrost-ffi/       # UniFFI bindings exposed to Android
+│   └── bifrost-protocol/  # Wire framing and message schemas
 ├── desktop/
 │   ├── public/               # Static icons and bundled desktop fonts
 │   ├── src/                  # React + TypeScript + Tailwind Dynamic Island UI
@@ -64,7 +64,7 @@ bifrost/
 ### Rust Workspace
 
 ```sh
-cargo check --workspace --exclude nectarlink-ffi
+cargo check --workspace --exclude bifrost-ffi
 ```
 
 ### Desktop (`desktop/`)
@@ -88,7 +88,7 @@ cd android
 
 ## Licensing
 
-Bifrost combines and adapts components from **NectarLink** and **PILLAR** under their respective open-source licenses:
+Bifrost combines and adapts components from **Bifrost** and **BIFROST** under their respective open-source licenses:
 
 - `core/` — **MPL-2.0** ([LICENSES/MPL-2.0.txt](LICENSES/MPL-2.0.txt))
 - `android/` — **GPL-3.0-or-later** ([LICENSES/GPL-3.0-or-later.txt](LICENSES/GPL-3.0-or-later.txt)) with [LICENSES/APP-STORE-EXCEPTION.md](LICENSES/APP-STORE-EXCEPTION.md)

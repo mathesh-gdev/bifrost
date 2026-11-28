@@ -56,7 +56,7 @@ export function TimerProgressRing({
         animate={{ strokeDashoffset }}
         transition={{ duration: 0.3 }}
         style={{
-          stroke: isAlert ? "#ef4444" : "var(--pillar-accent, #22D3EE)",
+          stroke: isAlert ? "#ef4444" : "var(--bifrost-accent, #22D3EE)",
           filter: isAlert ? "drop-shadow(0 0 4px rgba(239, 68, 68, 0.5))" : undefined,
         }}
       />
@@ -237,7 +237,7 @@ export function TimerExpanded({
               cy={ringSize / 2}
               r={r}
               fill="none"
-              stroke={timer.isPaused ? "#f59e0b" : "var(--pillar-accent, #22D3EE)"}
+              stroke={timer.isPaused ? "#f59e0b" : "var(--bifrost-accent, #22D3EE)"}
               strokeWidth={3}
               strokeLinecap="round"
               strokeDasharray={circ}
@@ -259,8 +259,8 @@ export function TimerExpanded({
             <motion.button
               className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--pillar-accent, #22D3EE) 20%, transparent)",
-                color: "var(--pillar-accent, #22D3EE)",
+                backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 20%, transparent)",
+                color: "var(--bifrost-accent, #22D3EE)",
               }}
               aria-label="Resume timer"
               {...microInteractions.button}
@@ -337,7 +337,7 @@ export function TimerExpanded({
       {/* Custom Time Setter */}
       <div className="rounded-lg border border-white/10 bg-[#121216] p-2 flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: "var(--pillar-accent, #22D3EE)" }}>
+          <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: "var(--bifrost-accent, #22D3EE)" }}>
             Custom Timer
           </span>
           <input
@@ -378,7 +378,7 @@ export function TimerExpanded({
             onClick={startCustom}
             className="h-7 px-3 rounded-md text-[11px] font-semibold"
             style={{
-              backgroundColor: "var(--pillar-accent, #22D3EE)",
+              backgroundColor: "var(--bifrost-accent, #22D3EE)",
               color: "#09090B",
             }}
             {...microInteractions.button}

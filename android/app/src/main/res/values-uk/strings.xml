@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="app_name">NectarLink</string>
+    <string name="app_name">Bifrost</string>
 
     <!-- Pairing -->
     <string name="pair_title">Спарити з ПК</string>
     <string name="pair_show_title">Спарити телефон чи планшет</string>
-    <string name="pair_show_hint">На іншому телефоні чи планшеті відкрийте NectarLink, натисніть «Спарити» й відскануйте цей код.</string>
+    <string name="pair_show_hint">На іншому телефоні чи планшеті відкрийте Bifrost, натисніть «Спарити» й відскануйте цей код.</string>
     <string name="pair_show_qr_desc">Код спарювання для іншого телефона чи планшета</string>
     <string name="action_show_code">Натомість спарити телефон чи планшет</string>
-    <string name="pair_scan_hint">На ПК відкрийте NectarLink. Наведіть камеру на код, який він показує. Інший телефон чи планшет показує свій код у розділі «Спарити телефон чи планшет».</string>
+    <string name="pair_scan_hint">На ПК відкрийте Bifrost. Наведіть камеру на код, який він показує. Інший телефон чи планшет показує свій код у розділі «Спарити телефон чи планшет».</string>
     <string name="pair_nearby_title">Спарити поблизу</string>
-    <string name="pair_nearby_hint">На ПК відкрийте NectarLink і не закривайте екран спарювання. ПК з\'явиться тут.</string>
+    <string name="pair_nearby_hint">На ПК відкрийте Bifrost і не закривайте екран спарювання. ПК з\'явиться тут.</string>
     <string name="pair_looking">Шукаємо ПК…</string>
     <string name="pair_joining">Спарювання…</string>
     <string name="pair_connecting">Підключення до %1$s…</string>
@@ -26,9 +26,9 @@
     <string name="pair_failed_expired">Термін дії коду минув. Покажіть новий на ПК.</string>
     <string name="pair_failed_unreachable">Не вдалося зв\'язатися з ПК. Переконайтеся, що обидва пристрої в одній мережі.</string>
     <string name="pair_failed_not_pairing">Інший пристрій не готовий до спарювання. Відкрийте на ньому екран спарювання й спробуйте ще раз.</string>
-    <string name="pair_failed_other">Це не код спарювання NectarLink, або щось пішло не так.</string>
+    <string name="pair_failed_other">Це не код спарювання Bifrost, або щось пішло не так.</string>
     <string name="your_pc">ваш ПК</string>
-    <string name="camera_permission_needed">NectarLink потребує камеру, щоб відсканувати код спарювання. Нічого не записується.</string>
+    <string name="camera_permission_needed">Bifrost потребує камеру, щоб відсканувати код спарювання. Нічого не записується.</string>
 
     <!-- Home -->
     <string name="home_title">Головна</string>
@@ -65,10 +65,10 @@
     <string name="settings_notifications">Сповіщення</string>
     <string name="notifications_title">Показувати сповіщення на ПК</string>
     <string name="notifications_on">Увімкнено. Сповіщення з\'являються на спарених ПК, де на них можна відповідати й закривати їх.</string>
-    <string name="notifications_off">NectarLink потребує доступу до сповіщень, щоб показувати сповіщення цього телефона на ПК.</string>
+    <string name="notifications_off">Bifrost потребує доступу до сповіщень, щоб показувати сповіщення цього телефона на ПК.</string>
     <string name="notifications_restricted">Перемикач неактивний? Відкрийте «Про застосунок», натисніть ⋮, виберіть «Дозволити обмежені налаштування» й спробуйте ще раз.</string>
     <string name="action_allow">Дозволити</string>
-    <string name="clip_share_label">Надіслати через NectarLink</string>
+    <string name="clip_share_label">Надіслати через Bifrost</string>
     <string name="channel_transfers">Передача файлів</string>
     <string name="channel_received">Отримані файли</string>
     <string name="channel_pc_media">Медіа на ПК</string>
@@ -80,12 +80,12 @@
     <string name="media_seek">Позиція в треку</string>
     <string name="action_send_files">Надіслати файли</string>
     <string name="action_send_folder">Надіслати папку</string>
-    <string name="input_service_label">NectarLink: керування з ПК</string>
+    <string name="input_service_label">Bifrost: керування з ПК</string>
     <string name="input_service_description">Дає миші й клавіатурі ПК торкатися, гортати й друкувати на цьому телефоні, поки ви показуєте його екран на спареному ПК. Більше нічого не читає.</string>
     <string name="settings_control">Керування з ПК</string>
     <string name="control_title">Миша й клавіатура ПК</string>
     <string name="control_on">Увімкнено: поки екран показується на ПК, звідти можна торкатися, гортати й друкувати.</string>
-    <string name="control_off">Торкайтеся, гортайте й друкуйте з ПК, поки він показує цей екран. Увімкніть NectarLink у спеціальних можливостях.</string>
+    <string name="control_off">Торкайтеся, гортайте й друкуйте з ПК, поки він показує цей екран. Увімкніть Bifrost у спеціальних можливостях.</string>
     <string name="dnd_access_title">«Не турбувати» й беззвучний режим</string>
     <string name="dnd_access_on">Увімкнено: ПК може вмикати й вимикати «Не турбувати» та ставити дзвінок на беззвучний.</string>
     <string name="dnd_access_off">Дозвольте ПК вмикати й вимикати «Не турбувати» та ставити дзвінок на беззвучний.</string>
@@ -93,7 +93,7 @@
     <string name="write_settings_on">Увімкнено: ПК може змінювати яскравість екрана цього телефона.</string>
     <string name="write_settings_off">Дозвольте ПК змінювати яскравість екрана цього телефона.</string>
     <string name="local_network_title">Доступ до ПК у цій мережі</string>
-    <string name="local_network_text">Android питає, перш ніж застосунок звернеться до пристроїв у вашій мережі. NectarLink це потрібно, щоб дістатися ПК.</string>
+    <string name="local_network_text">Android питає, перш ніж застосунок звернеться до пристроїв у вашій мережі. Bifrost це потрібно, щоб дістатися ПК.</string>
     <string name="channel_elevated">Налаштування бездротового налагодження</string>
     <string name="elevated_title">Elevated</string>
     <string name="elevated_not_set_up">Сенсорне введення в реальному часі, усі клавіші, а також вимкнення мікрофона, утримання й клавіатура під час дзвінків з ПК.</string>
@@ -103,27 +103,27 @@
     <string name="elevated_starting">Запуск…</string>
     <string name="elevated_running">Увімкнено: миша й клавіатура ПК працюють як справжній сенсорний екран і клавіатура.</string>
     <string name="elevated_failed">Не вдалося запустити. Перевірте, чи ввімкнено бездротове налагодження, і спробуйте ще раз.</string>
-    <string name="elevated_not_paired">Телефон забув спарювання з NectarLink. Налаштуйте його знову.</string>
+    <string name="elevated_not_paired">Телефон забув спарювання з Bifrost. Налаштуйте його знову.</string>
     <string name="elevated_start_with">Запускати через</string>
     <string name="elevated_method_wireless">Бездротово</string>
     
     <string name="elevated_set_up">Налаштувати</string>
     <string name="elevated_root_hint">Цей телефон має root, тож Elevated може запускатися через root: без спарювання, і він сам відновлюється після перезавантаження чи поза Wi-Fi. Він отримує ті самі дозволи, що й через бездротове налагодження.</string>
     <string name="elevated_running_root">Увімкнено через root: миша й клавіатура ПК працюють як справжній сенсорний екран і клавіатура.</string>
-    <string name="elevated_root_failed">Root не дозволено, або ваш менеджер root не може запустити помічник NectarLink від імені користувача shell. У KernelSU чи APatch спершу додайте NectarLink до списку Superuser і спробуйте ще раз. Або налаштуйте через бездротове налагодження.</string>
+    <string name="elevated_root_failed">Root не дозволено, або ваш менеджер root не може запустити помічник Bifrost від імені користувача shell. У KernelSU чи APatch спершу додайте Bifrost до списку Superuser і спробуйте ще раз. Або налаштуйте через бездротове налагодження.</string>
     <string name="elevated_shizuku_hint">Shizuku встановлено, тож Elevated може запускатися через нього: без власного спарювання, і він працює поза Wi-Fi, поки працює Shizuku. Він отримує ті самі дозволи, що й через бездротове налагодження.</string>
     <string name="elevated_running_shizuku">Увімкнено через Shizuku: миша й клавіатура ПК працюють як справжній сенсорний екран і клавіатура.</string>
-    <string name="elevated_shizuku_waiting">Чекаємо на Shizuku. Запустіть його в застосунку Shizuku, а потім відкрийте NectarLink.</string>
+    <string name="elevated_shizuku_waiting">Чекаємо на Shizuku. Запустіть його в застосунку Shizuku, а потім відкрийте Bifrost.</string>
     <string name="elevated_shizuku_not_running">Shizuku не запущено. Запустіть його в застосунку Shizuku й спробуйте ще раз.</string>
-    <string name="elevated_shizuku_denied">Shizuku не впустив NectarLink. Дозвольте це в Shizuku (і оновіть Shizuku, якщо він старий), а потім спробуйте ще раз.</string>
+    <string name="elevated_shizuku_denied">Shizuku не впустив Bifrost. Дозвольте це в Shizuku (і оновіть Shizuku, якщо він старий), а потім спробуйте ще раз.</string>
     <string name="elevated_shizuku_root">Shizuku працює з root, а Elevated запускає свій помічник лише від імені користувача shell. Запустіть Shizuku через бездротове налагодження або використовуйте root.</string>
     <string name="elevated_open_shizuku">Відкрити Shizuku</string>
     <string name="elevated_turn_off">Вимкнути</string>
     <string name="elevated_try_again">Спробувати ще раз</string>
     <string name="elevated_steps_title">Налаштування бездротового налагодження</string>
-    <string name="elevated_steps">Одноразові коди в сповіщеннях, які Android приховує як чутливі, теж надходять на ПК.\n\n1. Увімкніть параметри розробника: у Налаштування › Про телефон натисніть «Номер збірки» 7 разів.\n2. У параметрах розробника ввімкніть «Бездротове налагодження» (у мережі Wi-Fi), відкрийте його й натисніть «Підключити пристрій за допомогою коду».\n3. Введіть 6-значний код у сповіщенні NectarLink, не закриваючи вікно з кодом.</string>
+    <string name="elevated_steps">Одноразові коди в сповіщеннях, які Android приховує як чутливі, теж надходять на ПК.\n\n1. Увімкніть параметри розробника: у Налаштування › Про телефон натисніть «Номер збірки» 7 разів.\n2. У параметрах розробника ввімкніть «Бездротове налагодження» (у мережі Wi-Fi), відкрийте його й натисніть «Підключити пристрій за допомогою коду».\n3. Введіть 6-значний код у сповіщенні Bifrost, не закриваючи вікно з кодом.</string>
     <string name="elevated_open_developer">Відкрити параметри розробника</string>
-    <string name="elevated_pair_title">Спарити NectarLink з бездротовим налагодженням</string>
+    <string name="elevated_pair_title">Спарити Bifrost з бездротовим налагодженням</string>
     <string name="elevated_pair_text">У «Бездротовому налагодженні» натисніть «Підключити пристрій за допомогою коду» й введіть код тут.</string>
     <string name="elevated_pair_action">Ввести код</string>
     <string name="elevated_pair_collapsed">Потягніть це сповіщення вниз (на телефонах Xiaomi — утримуйте його), а потім натисніть «Ввести код».</string>
@@ -173,7 +173,7 @@
     <string name="transfer_pause">Пауза</string>
     <string name="transfer_resume">Продовжити</string>
     <string name="transfer_paused_progress">Призупинено · %1$s / %2$s</string>
-    <string name="transfer_received_from">Від %1$s · у Download/Nectarlink</string>
+    <string name="transfer_received_from">Від %1$s · у Download/Bifrost</string>
     <string name="transfer_app_received_from">Від %1$s · натисніть, щоб встановити</string>
     <string name="transfer_install">Встановити</string>
     <string name="transfer_sent_to">Надіслано на %1$s</string>
@@ -196,7 +196,7 @@
     <string name="clip_empty">У буфері обміну немає тексту чи зображення.</string>
     <string name="clip_image_too_large">Це зображення завелике для надсилання.</string>
     <string name="clip_image_unreadable">Не вдається прочитати це зображення.</string>
-    <string name="clip_image_unsupported">Оновіть NectarLink на %1$s, щоб надсилати туди зображення.</string>
+    <string name="clip_image_unsupported">Оновіть Bifrost на %1$s, щоб надсилати туди зображення.</string>
     <string name="clip_nothing_shared">Немає тексту для надсилання.</string>
     <string name="clipboard_history_title">Історія буфера обміну</string>
     <string name="clipboard_history_subtitle">Останні 50 фрагментів з вашими ПК, зашифровані на цьому телефоні.</string>
@@ -228,20 +228,20 @@
     <string name="clip_action_track">Відстежити</string>
     <string name="clip_action_email">Написати лист</string>
     <string name="background_title">Лишатися доступним у фоні</string>
-    <string name="background_text">Android призупиняє NectarLink, щоб заощадити заряд, тож ПК не може до нього дістатися. Дозвольте йому працювати у фоні.</string>
+    <string name="background_text">Android призупиняє Bifrost, щоб заощадити заряд, тож ПК не може до нього дістатися. Дозвольте йому працювати у фоні.</string>
     <string name="background_on">Дозволено лишатися на зв\'язку у фоні</string>
     <string name="settings_background_title">Фон і батарея</string>
     <string name="settings_run_in_background">Працювати у фоні</string>
-    <string name="settings_run_in_background_hint">Тримає цей телефон доступним для ПК. Коли вимкнено, NectarLink підключається лише тоді, коли відкритий, і сповіщення зникає.</string>
+    <string name="settings_run_in_background_hint">Тримає цей телефон доступним для ПК. Коли вимкнено, Bifrost підключається лише тоді, коли відкритий, і сповіщення зникає.</string>
     <string name="home_background_off_title">Фонове з\'єднання вимкнено</string>
-    <string name="home_background_off_text">NectarLink підключається лише тоді, коли застосунок відкритий. Увімкніть, щоб цей телефон лишався доступним для ПК.</string>
+    <string name="home_background_off_text">Bifrost підключається лише тоді, коли застосунок відкритий. Увімкніть, щоб цей телефон лишався доступним для ПК.</string>
     <string name="battery_open_oem_settings">Налаштування батареї</string>
-    <string name="battery_guide_samsung">На Samsung: відкрийте Про застосунок › Батарея › виберіть «Без обмежень», а в Обслуговування пристрою › Батарея › Обмеження використання у фоні переконайтеся, що NectarLink ніколи не переводиться в сон.</string>
-    <string name="battery_guide_xiaomi">На Xiaomi / HyperOS / MIUI: увімкніть «Автозапуск» для NectarLink, а в Про застосунок › Економія заряду виберіть «Без обмежень».</string>
+    <string name="battery_guide_samsung">На Samsung: відкрийте Про застосунок › Батарея › виберіть «Без обмежень», а в Обслуговування пристрою › Батарея › Обмеження використання у фоні переконайтеся, що Bifrost ніколи не переводиться в сон.</string>
+    <string name="battery_guide_xiaomi">На Xiaomi / HyperOS / MIUI: увімкніть «Автозапуск» для Bifrost, а в Про застосунок › Економія заряду виберіть «Без обмежень».</string>
     <string name="battery_guide_oneplus">На OnePlus / OxygenOS: відкрийте Про застосунок › Використання батареї › увімкніть «Дозволити фонову активність» і «Дозволити автозапуск».</string>
     <string name="battery_guide_oppo_realme">На Oppo / Realme: відкрийте Про застосунок › Використання батареї › увімкніть «Дозволити фонову активність» і «Дозволити автозапуск».</string>
     <string name="battery_guide_vivo">На Vivo / Funtouch / OriginOS: відкрийте Про застосунок › Батарея › виберіть «Без обмежень» (високе енергоспоживання у фоні) і дозвольте автозапуск.</string>
-    <string name="battery_guide_huawei">На Huawei / Honor: відкрийте Запуск застосунків (Диспетчер телефона) › вимкніть «Керувати автоматично» для NectarLink і залиште ввімкненими «Автозапуск», «Вторинний запуск» і «Робота у фоні».</string>
+    <string name="battery_guide_huawei">На Huawei / Honor: відкрийте Запуск застосунків (Диспетчер телефона) › вимкніть «Керувати автоматично» для Bifrost і залиште ввімкненими «Автозапуск», «Вторинний запуск» і «Робота у фоні».</string>
     <string name="battery_guide_pixel">На Pixel: відкрийте Про застосунок › Використання батареї застосунком › натисніть «Дозволити використання у фоні» й виберіть «Без обмежень».</string>
     <string name="action_manage">Керувати</string>
     <string name="action_app_info">Про застосунок</string>
@@ -250,11 +250,11 @@
     <string name="hive_invite_text">Мед на вугільному тлі або теплий віск із живими стільниками за застосунком. Змінити можна будь-коли в налаштуваннях.</string>
     <string name="hive_invite_try">Спробувати Hive</string>
     <string name="hive_invite_dismiss">Не зараз</string>
-    <string name="star_channel">Проєкт NectarLink</string>
-    <string name="star_title">Подобається NectarLink?</string>
+    <string name="star_channel">Проєкт Bifrost</string>
+    <string name="star_title">Подобається Bifrost?</string>
     <string name="star_text">Натисніть, щоб поставити зірку на GitHub. Це допоможе іншим його знайти.</string>
-    <string name="support_title">Підтримати NectarLink</string>
-    <string name="support_body">NectarLink безкоштовний і з відкритим кодом. Якщо він хоч трохи полегшує вам життя, ви можете допомогти йому розвиватися. Дякуємо!</string>
+    <string name="support_title">Підтримати Bifrost</string>
+    <string name="support_body">Bifrost безкоштовний і з відкритим кодом. Якщо він хоч трохи полегшує вам життя, ви можете допомогти йому розвиватися. Дякуємо!</string>
     <string name="support_action">Підтримати</string>
     <string name="settings_comb_motion">Анімовані стільники</string>
     <string name="settings_comb_motion_hint">Стільники дихають і пульсують. Вони нерухомі, коли ввімкнено «Вимкнути анімацію» або економію заряду.</string>
@@ -263,10 +263,10 @@
     <string name="mode_system">Системний</string>
     <string name="mode_light">Світлий</string>
     <string name="mode_dark">Темний</string>
-    <string name="about_version">NectarLink %1$s</string>
+    <string name="about_version">Bifrost %1$s</string>
     <string name="unpair_title">Розірвати спарювання з %1$s?</string>
     <string name="unpair_text">Обидва пристрої забудуть одне одного. Спарити їх знову можна будь-коли.</string>
-    <string name="core_failed">Не вдалося запустити NectarLink: %1$s</string>
+    <string name="core_failed">Не вдалося запустити Bifrost: %1$s</string>
 
     <!-- Actions -->
     <string name="action_pair">Спарити</string>
@@ -288,21 +288,21 @@
     <string name="action_pair_new">Спарити ще один ПК</string>
     <string name="action_refresh">Оновити</string>
     <string name="action_update">Оновити</string>
-    <string name="update_title">Доступний NectarLink %1$s</string>
+    <string name="update_title">Доступний Bifrost %1$s</string>
     <string name="update_text">Отримайте найновіші покращення й виправлення.</string>
     <string name="update_downloading">Завантаження…</string>
     <string name="update_downloading_progress">Завантаження · %1$s з %2$s</string>
     <string name="update_waiting_network">Чекаємо на з\'єднання. Завантаження продовжиться з місця зупинки.</string>
     <string name="update_installing">Встановлення. Android може попросити підтвердження.</string>
-    <string name="update_not_allowed">Дозвольте NectarLink встановлювати свої оновлення. Оновлення продовжиться, коли ви повернетеся.</string>
+    <string name="update_not_allowed">Дозвольте Bifrost встановлювати свої оновлення. Оновлення продовжиться, коли ви повернетеся.</string>
     <string name="update_damaged">Завантаження пошкоджене, тому його не встановлено. Спробуйте ще раз.</string>
     <string name="update_offline">Не вдалося завантажити оновлення. Спробуйте ще раз, коли будете в мережі.</string>
     <string name="update_install_failed">Android не встановив оновлення. Спробуйте ще раз.</string>
     <string name="update_whats_new">Що нового</string>
     <string name="update_check">Перевірити оновлення</string>
     <string name="update_checking">Перевірка оновлень…</string>
-    <string name="update_up_to_date_version">NectarLink %1$s — остання версія.</string>
-    <string name="update_current_version">У вас NectarLink %1$s.</string>
+    <string name="update_up_to_date_version">Bifrost %1$s — остання версія.</string>
+    <string name="update_current_version">У вас Bifrost %1$s.</string>
     <string name="update_check_failed">Не вдалося перевірити оновлення. Перевірте інтернет-з\'єднання.</string>
     <string name="action_lock_pc">Заблокувати ПК</string>
     <string name="action_unlock_pc">Розблокувати ПК</string>
@@ -373,12 +373,12 @@
     </plurals>
     <string name="reconnect_forget">Забути їх</string>
     <string name="reconnect_give_up_title">Припинити пошук через</string>
-    <string name="reconnect_give_up_body">Якщо ПК недоступний так довго, телефон припиняє пошук, доки не зміниться мережа або ви не відкриєте NectarLink.</string>
+    <string name="reconnect_give_up_body">Якщо ПК недоступний так довго, телефон припиняє пошук, доки не зміниться мережа або ви не відкриєте Bifrost.</string>
     <string name="reconnect_give_up_never">Ніколи</string>
     <string name="reconnect_give_up_15_min">15 хв</string>
     <string name="reconnect_give_up_1_hour">1 година</string>
     <string name="reconnect_give_up_4_hours">4 години</string>
-    <string name="notification_stopped_looking">Пошук ПК припинено. Відкрийте NectarLink, щоб шукати знову</string>
+    <string name="notification_stopped_looking">Пошук ПК припинено. Відкрийте Bifrost, щоб шукати знову</string>
     <string name="notification_unknown_network">У цій мережі ПК не шукається</string>
     <string name="notification_not_paired">Ще не спарено з жодним ПК</string>
     <plurals name="transfer_files">
@@ -408,7 +408,7 @@
     <string name="settings_quiet_while_using_pc">Тихо, поки ви за ПК</string>
     <string name="settings_quiet_while_using_pc_hint">Телефон не відтворює власних звуків і вібрації для сповіщень, поки ви користуєтеся спареним ПК, що їх показує.</string>
     <string name="settings_hide_from_recents">Приховати з нещодавніх застосунків</string>
-    <string name="settings_hide_from_recents_hint">NectarLink не показується на екрані нещодавніх застосунків, тож його не закриєте випадково, очищаючи цей екран.</string>
+    <string name="settings_hide_from_recents_hint">Bifrost не показується на екрані нещодавніх застосунків, тож його не закриєте випадково, очищаючи цей екран.</string>
     <string name="settings_assist_on_demand">Assist лише тоді, коли ПК використовує телефон</string>
     <string name="settings_assist_on_demand_hint">З Elevated служба Assist вмикається, поки ПК показує цей телефон чи друкує на ньому, і вимикається трохи згодом. Для застосунків, які не відкриваються, поки ввімкнено службу спеціальних можливостей.</string>
     <string name="settings_touchpad_sensitivity">Швидкість тачпада</string>
@@ -447,11 +447,11 @@
     <string name="remote_dictate_no_recognizer">На цьому телефоні не встановлено розпізнавання мовлення.</string>
     <string name="remote_dictate_no_speech">Нічого не почули. Натисніть або утримуйте «Диктувати», щоб спробувати ще раз.</string>
     <string name="remote_dictate_error">Розпізнавання мовлення не завершилося. Натисніть або утримуйте «Диктувати», щоб спробувати ще раз.</string>
-    <string name="remote_dictate_permission_needed">NectarLink потребує доступу до мікрофона, щоб диктувати в %1$s.</string>
+    <string name="remote_dictate_permission_needed">Bifrost потребує доступу до мікрофона, щоб диктувати в %1$s.</string>
     <string name="remote_denied_title">Дозвольте керування на %1$s</string>
-    <string name="remote_denied_text">На %1$s дозвольте керування з цього телефона в запиті NectarLink або в Налаштування › Пристрої.</string>
+    <string name="remote_denied_text">На %1$s дозвольте керування з цього телефона в запиті Bifrost або в Налаштування › Пристрої.</string>
     <string name="remote_offline_text">%1$s зараз не підключено.</string>
-    <string name="remote_unsupported_text">Оновіть NectarLink на %1$s, щоб керувати ним із цього телефона.</string>
+    <string name="remote_unsupported_text">Оновіть Bifrost на %1$s, щоб керувати ним із цього телефона.</string>
     <string name="remote_slide_next">Наступний слайд</string>
     <string name="remote_slide_prev">Попередній</string>
     <string name="remote_slide_start">Почати показ</string>
@@ -505,7 +505,7 @@
     <string name="unlock_prompt_text">Підтверджуйте, лише якщо ви зараз за цим ПК.</string>
     <string name="unlock_pc_toggle">Розблоковувати цей ПК відбитком пальця</string>
     <string name="unlock_pc_toggle_hint">Увімкніть тут і на ПК. Кожне розблокування питає відбиток пальця.</string>
-    <string name="unlock_prompt_directly_hint">Щоб одразу бачити запит відбитка пальця замість сповіщення, яке треба натиснути, дозвольте NectarLink показуватися поверх інших застосунків.</string>
+    <string name="unlock_prompt_directly_hint">Щоб одразу бачити запит відбитка пальця замість сповіщення, яке треба натиснути, дозвольте Bifrost показуватися поверх інших застосунків.</string>
     <string name="unlock_prompt_directly_action">Дозволити</string>
     <string name="mic_pc_toggle_hint_auto">Увімкнено за замовчуванням. Цей ПК може попросити мікрофон, і він одразу вмикається.</string>
     <string name="start_without_asking_toggle">Вмикати камеру й мікрофон без запиту</string>
@@ -519,7 +519,7 @@
     <string name="recorder_notification_recording">Запис для %1$s</string>
     <string name="recorder_notification_paused">Запис призупинено (%1$s)</string>
     <string name="recorder_permission_title">Дозвольте доступ до мікрофона</string>
-    <string name="recorder_permission_text">NectarLink використовує мікрофон лише під час запису голосової нотатки для %1$s.</string>
+    <string name="recorder_permission_text">Bifrost використовує мікрофон лише під час запису голосової нотатки для %1$s.</string>
     <string name="recorder_allow_mic">Дозволити мікрофон</string>
     <string name="recorder_offline_hint">Записи зберігаються на цьому телефоні й надсилаються автоматично, коли %1$s під\'єднається.</string>
     <string name="recorder_status_ready">Готово до запису для %1$s</string>
@@ -553,9 +553,9 @@
     <string name="deck_muted">Звук вимкнено</string>
     <string name="deck_live">Наживо</string>
     <string name="deck_volume_percent">%1$d%%</string>
-    <string name="deck_empty_page">На цій сторінці ще немає плиток. Додайте їх у NectarLink на %1$s.</string>
+    <string name="deck_empty_page">На цій сторінці ще немає плиток. Додайте їх у Bifrost на %1$s.</string>
     <string name="deck_commands_denied_title">Дозвольте команди на %1$s</string>
-    <string name="deck_commands_denied_text">Щоб виконувати команди оболонки з цього телефона, увімкніть «Виконувати команди Deck» для цього телефона в NectarLink › Налаштування › Пристрої на %1$s.</string>
+    <string name="deck_commands_denied_text">Щоб виконувати команди оболонки з цього телефона, увімкніть «Виконувати команди Deck» для цього телефона в Bifrost › Налаштування › Пристрої на %1$s.</string>
     <string name="deck_hint">Налаштовуйте плитки в Deck на %1$s</string>
     <string name="pc_audio_volume">Гучність</string>
     <string name="pc_audio_mute">Вимкнути звук</string>
@@ -595,7 +595,7 @@
     <string name="webcam_request_title">%1$s хоче використати вашу камеру</string>
     <string name="webcam_request_text">Натисніть, щоб відкрити керування вебкамерою й почати трансляцію.</string>
     <string name="webcam_permission_title">Дозвольте доступ до камери</string>
-    <string name="webcam_permission_text">NectarLink використовує камеру лише під час трансляції відео на %1$s як вебкамери.</string>
+    <string name="webcam_permission_text">Bifrost використовує камеру лише під час трансляції відео на %1$s як вебкамери.</string>
     <string name="webcam_allow_camera">Дозволити камеру</string>
     <string name="webcam_status_connecting">Підключення камери до %1$s…</string>
     <string name="webcam_status_ready">Готово до трансляції на %1$s</string>
@@ -821,7 +821,7 @@
     <string name="widget_choose_pc">Виберіть ПК</string>
     <string name="widget_power_offline">Керування живленням з\'являється, поки %1$s підключено.</string>
     <string name="widget_pc_no_pc">Немає спареного ПК</string>
-    <string name="widget_pc_tap_to_pair">Натисніть, щоб відкрити NectarLink і спарити ПК</string>
+    <string name="widget_pc_tap_to_pair">Натисніть, щоб відкрити Bifrost і спарити ПК</string>
     <string name="widget_pc_connected">Підключено</string>
     <string name="widget_pc_offline">Не в мережі</string>
     <string name="widget_pc_waking">Пробудження…</string>
@@ -832,8 +832,8 @@
 
     <!-- Companion Device Manager proximity wake -->
     <string name="companion_wake_title">Пробуджувати, коли ПК поруч (Companion Device)</string>
-    <string name="companion_wake_on">Пов\'язано · Android пробуджує NectarLink, коли ПК поруч</string>
-    <string name="companion_wake_off">Пов\'яжіть ПК, щоб Android пробуджував NectarLink, коли його BLE-маяк у зоні досяжності</string>
+    <string name="companion_wake_on">Пов\'язано · Android пробуджує Bifrost, коли ПК поруч</string>
+    <string name="companion_wake_off">Пов\'яжіть ПК, щоб Android пробуджував Bifrost, коли його BLE-маяк у зоні досяжності</string>
     <string name="companion_wake_associate">Пов\'язати</string>
 
     <!-- Flick to Send sheet -->
@@ -850,9 +850,9 @@
     <string name="pc_files_downloading">Завантаження %1$s…</string>
     <string name="pc_files_saved">%1$s збережено в «Завантаження»</string>
     <string name="pc_files_failed">Не вдалося завантажити %1$s</string>
-    <string name="pc_files_not_shared">Увімкніть «Ваш ПК у кишені» в налаштуваннях NectarLink на %1$s.</string>
+    <string name="pc_files_not_shared">Увімкніть «Ваш ПК у кишені» в налаштуваннях Bifrost на %1$s.</string>
     <string name="pc_files_offline">%1$s не підключено.</string>
-    <string name="pc_files_update">Оновіть NectarLink на %1$s, щоб переглядати його файли.</string>
+    <string name="pc_files_update">Оновіть Bifrost на %1$s, щоб переглядати його файли.</string>
     <string name="pc_files_not_found">Цієї папки вже немає на %1$s.</string>
     <string name="pc_files_error">Не вдалося показати цю папку на %1$s. Спробуйте ще раз.</string>
     <string name="pc_files_folder_downloads">Завантаження</string>
@@ -868,7 +868,7 @@
     <string name="mirror_allow_pc_control">Дозволити керування мишею ПК</string>
     <string name="action_open_controls">Керування</string>
     <string name="remote_input_requested_title">ПК намагався керувати цим телефоном</string>
-    <string name="remote_input_requested_text">Увімкніть «NectarLink: керування з ПК» у спеціальних можливостях, щоб користуватися мишею й клавіатурою ПК на цьому телефоні.</string>
+    <string name="remote_input_requested_text">Увімкніть «Bifrost: керування з ПК» у спеціальних можливостях, щоб користуватися мишею й клавіатурою ПК на цьому телефоні.</string>
     <string name="permissions_setup_title">Дозволи й налаштування (лишилося %1$d)</string>
     <string name="permissions_setup_subtitle">Сповіщення, дзвінки, SMS, фото й робота у фоні</string>
     <string name="clipboard_preview_hidden">••••••••••••</string>
@@ -957,10 +957,10 @@
 
     <string name="walkthrough_perm_access_title">Assist</string>
     <string name="walkthrough_perm_access_does">Керуйте дубльованим екраном телефона з ПК мишею й клавіатурою.</string>
-    <string name="walkthrough_perm_access_requires">Android вимагає служби спеціальних можливостей NectarLink або Elevated.</string>
+    <string name="walkthrough_perm_access_requires">Android вимагає служби спеціальних можливостей Bifrost або Elevated.</string>
 
     <string name="walkthrough_pair_title">Спарити з ПК</string>
-    <string name="walkthrough_pair_subtitle">Відкрийте NectarLink на ПК. Відскануйте його QR-код або виберіть ПК нижче.</string>
+    <string name="walkthrough_pair_subtitle">Відкрийте Bifrost на ПК. Відскануйте його QR-код або виберіть ПК нижче.</string>
     <string name="walkthrough_pair_ready_title">Спарений ПК</string>
     <string name="walkthrough_pair_badge_paired">Спарено</string>
     <string name="walkthrough_pair_device_online">%1$s · Підключено</string>
@@ -999,7 +999,7 @@
     <string name="walkthrough_power_elevated_step3">3. Увімкніть «Бездротове налагодження», натисніть «Підключити пристрій за допомогою коду» й введіть 6-значний код у сповіщенні.</string>
 
     <string name="walkthrough_done_title">Налаштування завершено</string>
-    <string name="walkthrough_done_subtitle">NectarLink готовий. Повторно відкрити це налаштування можна будь-коли в Налаштування › Про застосунок.</string>
+    <string name="walkthrough_done_subtitle">Bifrost готовий. Повторно відкрити це налаштування можна будь-коли в Налаштування › Про застосунок.</string>
     <string name="walkthrough_done_summary_heading">Ваше налаштування</string>
     <string name="walkthrough_done_paired_label">Спарений ПК</string>
     <string name="walkthrough_done_no_pc">Поки немає · спарте будь-коли на головній</string>
@@ -1011,7 +1011,7 @@
     <string name="walkthrough_done_no_permissions">Ще жодного не надано</string>
     <string name="walkthrough_done_try_heading">Спробуйте спершу</string>
     <string name="walkthrough_done_try_1">1. Скопіюйте текст і натисніть плитку «Надіслати буфер обміну», щоб вставити його на ПК.</string>
-    <string name="walkthrough_done_try_2">2. Поділіться будь-яким файлом чи посиланням з NectarLink через меню «Поділитися» Android.</string>
+    <string name="walkthrough_done_try_2">2. Поділіться будь-яким файлом чи посиланням з Bifrost через меню «Поділитися» Android.</string>
 
     <!-- Features Guide Chrome -->
     <string name="guide_back">Назад</string>
@@ -1073,12 +1073,12 @@
     <string name="guide_notif_summary">Бачте сповіщення телефона на ПК, закривайте їх або відповідайте на місці.</string>
     <string name="guide_notif_where">Налаштування › Дозволи › Сповіщення</string>
     <string name="guide_notif_needs">Доступ до сповіщень, перемикач «Сповіщення» для ПК увімкнено</string>
-    <string name="guide_notif_need_1">Доступ до сповіщень Android для NectarLink увімкнено.</string>
+    <string name="guide_notif_need_1">Доступ до сповіщень Android для Bifrost увімкнено.</string>
     <string name="guide_notif_need_2">На Android 13+ у «Про застосунок» увімкнено «Дозволити обмежені налаштування», якщо застосунок встановлено з файлу.</string>
     <string name="guide_notif_need_3">ПК спарено й він у мережі.</string>
     <string name="guide_notif_phone_1">Відкрийте Налаштування › Дозволи › Сповіщення й натисніть «Дозволити».</string>
-    <string name="guide_notif_phone_2">Увімкніть NectarLink у доступі до сповіщень Android.</string>
-    <string name="guide_notif_pc_1">Переглядайте сповіщення телефона в центрі сповіщень ПК або у вікні NectarLink.</string>
+    <string name="guide_notif_phone_2">Увімкніть Bifrost у доступі до сповіщень Android.</string>
+    <string name="guide_notif_pc_1">Переглядайте сповіщення телефона в центрі сповіщень ПК або у вікні Bifrost.</string>
     <string name="guide_notif_pc_2">Введіть відповідь у картці й натисніть «Надіслати» або закрийте, щоб прибрати на обох пристроях.</string>
     <string name="guide_notif_opt_1">Дозволити / Керувати: відкриває налаштування доступу до сповіщень Android.</string>
     <string name="guide_notif_opt_2">Перемикач «Сповіщення» для кожного ПК: визначає, чи отримує спарений ПК сповіщення.</string>
@@ -1137,7 +1137,7 @@
     <string name="guide_clip_needs">Спарений ПК; Elevated для автоматичної фонової синхронізації з телефона на ПК</string>
     <string name="guide_clip_need_1">Синхронізація буфера обміну з ПК на телефон і плитка «Надіслати буфер обміну» працюють одразу.</string>
     <string name="guide_clip_need_2">Elevated додає автоматичну синхронізацію буфера обміну з телефона на ПК.</string>
-    <string name="guide_clip_phone_1">Скопіюйте текст чи зображення на телефоні, а потім відкрийте NectarLink або натисніть плитку «Надіслати буфер обміну».</string>
+    <string name="guide_clip_phone_1">Скопіюйте текст чи зображення на телефоні, а потім відкрийте Bifrost або натисніть плитку «Надіслати буфер обміну».</string>
     <string name="guide_clip_phone_2">Натисніть «Історія буфера обміну» на головній, щоб переглядати, закріплювати, копіювати чи видаляти нещодавні фрагменти.</string>
     <string name="guide_clip_pc_1">Скопіюйте текст чи зображення на ПК, щоб надіслати їх у буфер обміну телефона.</string>
     <string name="guide_clip_opt_1">Показати / Сховати: приховує чи показує попередній перегляд останнього фрагмента на головній.</string>
@@ -1169,10 +1169,10 @@
     <string name="guide_files_need_1">Спарений ПК (поки він не в мережі, файли чекають у черзі надсилання до 7 днів).</string>
     <string name="guide_files_phone_1">На головній натисніть «Надіслати файли» або «Надіслати папку» в картці спареного ПК.</string>
     <string name="guide_files_phone_2">Ставте на паузу, продовжуйте чи скасовуйте передачі в картці «Передачі» на головній.</string>
-    <string name="guide_files_pc_1">Перетягніть файли у вікно NectarLink або на острівець біля верхнього краю на ПК.</string>
+    <string name="guide_files_pc_1">Перетягніть файли у вікно Bifrost або на острівець біля верхнього краю на ПК.</string>
     <string name="guide_files_opt_1">Надіслати файли / Надіслати папку: передає окремі файли чи цілі дерева папок.</string>
     <string name="guide_files_opt_2">Пауза / Продовжити: продовжує перервані передачі без повторного надсилання вже переданих байтів.</string>
-    <string name="guide_files_privacy">Файли передаються через QUIC TLS 1.3 з перевіркою цілісності BLAKE3 у Download/Nectarlink.</string>
+    <string name="guide_files_privacy">Файли передаються через QUIC TLS 1.3 з перевіркою цілісності BLAKE3 у Download/Bifrost.</string>
     <string name="guide_files_limits">До 5 000 файлів за раз.</string>
 
     <!-- 8. Send queue -->
@@ -1191,10 +1191,10 @@
     <!-- 9. Send to PC -->
     <string name="guide_share_title">Надіслати на ПК</string>
     <string name="guide_share_summary">Надсилайте посилання, текст, фото чи документи з будь-якого застосунку Android на ПК через системне меню «Поділитися».</string>
-    <string name="guide_share_where">Меню «Поділитися» Android › Надіслати через NectarLink</string>
+    <string name="guide_share_where">Меню «Поділитися» Android › Надіслати через Bifrost</string>
     <string name="guide_share_needs">Спарений ПК</string>
     <string name="guide_share_ext_1">1. Натисніть «Поділитися» в будь-якому браузері, галереї чи застосунку для документів на телефоні.</string>
-    <string name="guide_share_ext_2">2. Виберіть NectarLink («Надіслати через NectarLink» або «Відкрити на ПК»).</string>
+    <string name="guide_share_ext_2">2. Виберіть Bifrost («Надіслати через Bifrost» або «Відкрити на ПК»).</string>
     <string name="guide_share_need_1">Принаймні один спарений ПК.</string>
     <string name="guide_share_phone_1">Поділіться будь-яким посиланням чи файлом через меню Android і виберіть потрібний ПК.</string>
     <string name="guide_share_pc_1">Посилання відкриваються в типовому браузері ПК; файли зберігаються в «Завантаження».</string>
@@ -1211,7 +1211,7 @@
     <string name="guide_storage_need_2">«Переглядати сховище цього телефона у Провіднику» увімкнено для ПК у Налаштування › Пристрої.</string>
     <string name="guide_storage_phone_1">Надайте доступ до всіх файлів або виберіть папки в Налаштування › Дозволи › Фото й відео.</string>
     <string name="guide_storage_phone_2">Увімкніть перемикач сховища для ПК у Налаштування › Пристрої.</string>
-    <string name="guide_storage_pc_1">Відкрийте сховище телефона з NectarLink або Провідника Windows на ПК.</string>
+    <string name="guide_storage_pc_1">Відкрийте сховище телефона з Bifrost або Провідника Windows на ПК.</string>
     <string name="guide_storage_opt_1">Доступ до всіх файлів / Лише вибрані папки: діліться всім сховищем або лише вибраними папками SAF.</string>
     <string name="guide_storage_privacy">Перегляд сховища вимкнено за замовчуванням для кожного ПК, доки ви його не ввімкнете.</string>
     <string name="guide_storage_limits">Android блокує доступ до приватних каталогів застосунків у /Android/data.</string>
@@ -1223,7 +1223,7 @@
     <string name="guide_pc_files_needs">Спарений ПК у мережі з увімкненим спільним доступом до сховища</string>
     <string name="guide_pc_files_need_1">Спарений ПК у мережі, що ділиться своїми папками («Ваш ПК у кишені»).</string>
     <string name="guide_pc_files_phone_1">На головній натисніть «Переглянути файли ПК» в картці спареного ПК і торкніться файлу, щоб завантажити.</string>
-    <string name="guide_pc_files_pc_1">Увімкніть «Ваш ПК у кишені» в налаштуваннях NectarLink на ПК.</string>
+    <string name="guide_pc_files_pc_1">Увімкніть «Ваш ПК у кишені» в налаштуваннях Bifrost на ПК.</string>
     <string name="guide_pc_files_opt_1">Панель «Переглянути файли ПК»: переходьте папками ПК і завантажуйте файли в «Завантаження».</string>
     <string name="guide_pc_files_privacy">Завантажені файли зберігаються локально в папці «Завантаження» телефона.</string>
     <string name="guide_pc_files_limits">Спарений ПК має бути в мережі.</string>
@@ -1298,7 +1298,7 @@
     <string name="guide_webcam_needs">Дозвіл на камеру, спарений ПК у мережі</string>
     <string name="guide_webcam_need_1">Дозвіл на камеру в Android і спарений ПК у мережі.</string>
     <string name="guide_webcam_phone_1">На головній натисніть «Вебкамера» в картці спареного ПК, виберіть роздільність і об\'єктив і натисніть «Запустити вебкамеру».</string>
-    <string name="guide_webcam_pc_1">Дивіться чи записуйте живу трансляцію камери в NectarLink на ПК.</string>
+    <string name="guide_webcam_pc_1">Дивіться чи записуйте живу трансляцію камери в Bifrost на ПК.</string>
     <string name="guide_webcam_opt_1">Перемкнути камеру / Ліхтарик / Масштаб / Роздільність (720p, 1080p, 4K): керування камерою наживо.</string>
     <string name="guide_webcam_privacy">Ніколи не вмикається непомітно; під час трансляції показує постійне сповіщення.</string>
     <string name="guide_webcam_limits">1080p 60 кадр/с і 4K потребують апаратного кодувальника й швидкого Wi-Fi чи USB.</string>
@@ -1310,7 +1310,7 @@
     <string name="guide_continuity_needs">Дозвіл на камеру, спарений ПК у мережі</string>
     <string name="guide_continuity_need_1">Дозвіл на камеру в Android і спарений ПК у мережі.</string>
     <string name="guide_continuity_phone_1">Натисніть сповіщення чи банер запиту, зробіть фото або налаштуйте кути документа й натисніть «Надіслати».</string>
-    <string name="guide_continuity_pc_1">Запустіть «Сфотографувати» чи «Відсканувати документ» з NectarLink на ПК.</string>
+    <string name="guide_continuity_pc_1">Запустіть «Сфотографувати» чи «Відсканувати документ» з Bifrost на ПК.</string>
     <string name="guide_continuity_opt_1">Налаштувати кути / Покращити документ: виправлення перспективи й контрасту для сканів.</string>
     <string name="guide_continuity_privacy">Знімки надсилаються лише тоді, коли ви натиснете «Використати фото» чи «Надіслати скан».</string>
     <string name="guide_continuity_limits">Запити камери спливають через 2 хвилини без відповіді.</string>
@@ -1346,7 +1346,7 @@
     <string name="guide_assist_summary">Дозвольте миші й клавіатурі ПК торкатися, гортати й друкувати на цьому телефоні через службу спеціальних можливостей.</string>
     <string name="guide_assist_where">Налаштування › Дозволи › Керування з ПК › Миша й клавіатура ПК</string>
     <string name="guide_assist_needs">Службу спеціальних можливостей увімкнено</string>
-    <string name="guide_assist_need_1">Службу спеціальних можливостей NectarLink увімкнено в налаштуваннях Android.</string>
+    <string name="guide_assist_need_1">Службу спеціальних можливостей Bifrost увімкнено в налаштуваннях Android.</string>
     <string name="guide_assist_phone_1">Відкрийте Налаштування › Дозволи › Керування з ПК і натисніть «Дозволити» під «Миша й клавіатура ПК».</string>
     <string name="guide_assist_pc_1">Клацайте, перетягуйте, прокручуйте й друкуйте у вікні дублювання телефона на ПК.</string>
     <string name="guide_assist_opt_1">Припинити друк: зупиняє друк з клавіатури ПК з банера головної.</string>
@@ -1373,7 +1373,7 @@
     <string name="guide_deck_needs">Спарений ПК у мережі</string>
     <string name="guide_deck_need_1">Спарений ПК у мережі.</string>
     <string name="guide_deck_phone_1">На головній натисніть Deck у картці спареного ПК і торкніться будь-якої плитки, щоб виконати її дію.</string>
-    <string name="guide_deck_pc_1">Налаштовуйте сторінки й плитки Deck у NectarLink на ПК.</string>
+    <string name="guide_deck_pc_1">Налаштовуйте сторінки й плитки Deck у Bifrost на ПК.</string>
     <string name="guide_deck_opt_1">На весь екран: розгортає сітку Deck на весь екран телефона.</string>
     <string name="guide_deck_privacy">Макети Deck і показники системи лишаються між телефоном і спареним ПК.</string>
     <string name="guide_deck_limits">Плитки команд оболонки потребують увімкненого «Виконувати команди Deck» для цього телефона на ПК.</string>
@@ -1395,7 +1395,7 @@
     <string name="guide_wake_summary">Пробуджуйте спарений ПК зі сну через локальну мережу за допомогою Wake-on-LAN.</string>
     <string name="guide_wake_where">Головна › Картка спареного ПК › Пробудити</string>
     <string name="guide_wake_needs">Спарений ПК з увімкненим Wake-on-LAN у BIOS і мережевому адаптері</string>
-    <string name="guide_wake_need_1">Спарений ПК, хоч раз підключений через локальну мережу, щоб NectarLink дізнався його MAC-адресу.</string>
+    <string name="guide_wake_need_1">Спарений ПК, хоч раз підключений через локальну мережу, щоб Bifrost дізнався його MAC-адресу.</string>
     <string name="guide_wake_need_2">Wake-on-LAN увімкнено в налаштуваннях мережевого адаптера Windows і в BIOS/UEFI.</string>
     <string name="guide_wake_phone_1">Коли спарений ПК на головній не в мережі, натисніть «Пробудити» в його картці.</string>
     <string name="guide_wake_pc_1">Увімкніть пробудження пакетом Wake-on-LAN у Диспетчер пристроїв › Мережеві адаптери › Керування живленням.</string>
@@ -1412,7 +1412,7 @@
     <string name="guide_quick_need_2">«Не турбувати» й беззвучний режим потребують доступу до «Не турбувати».</string>
     <string name="guide_quick_need_3">Керування яскравістю телефона потребує дозволу на яскравість екрана або Elevated.</string>
     <string name="guide_quick_phone_1">Користуйтеся «Подзвонити на ПК», «Заблокувати ПК» і «Сон» у картці спареного ПК на головній або додайте віджет швидких дій ПК.</string>
-    <string name="guide_quick_pc_1">Перемикайте «Не турбувати», режим дзвінка, ліхтарик, гучність і яскравість телефона з NectarLink на ПК.</string>
+    <string name="guide_quick_pc_1">Перемикайте «Не турбувати», режим дзвінка, ліхтарик, гучність і яскравість телефона з Bifrost на ПК.</string>
     <string name="guide_quick_opt_1">«Не турбувати» / Яскравість екрана: надайте в Налаштування › Дозволи › Керування з ПК.</string>
     <string name="guide_quick_privacy">Команди автентифікуються для кожного пристрою через TLS 1.3.</string>
     <string name="guide_quick_limits">Блокування й сон ПК можна вмикати окремо для кожного телефона в Налаштування ПК › Пристрої.</string>
@@ -1440,7 +1440,7 @@
     <string name="guide_doctor_phone_1">Відкрийте Налаштування › Дозволи › Фон і батарея й дозвольте використання батареї без обмежень.</string>
     <string name="guide_doctor_phone_2">Скористайтеся інструкцією для батареї вашого виробника, якщо він обмежує фонові застосунки.</string>
     <string name="guide_doctor_pc_1">Відкрийте «Діагностику з\'єднання» на ПК, щоб перевірити затримку, порти й стан з\'єднання.</string>
-    <string name="guide_doctor_opt_1">Пробуджувати, коли ПК поруч: пов\'язує ПК, щоб Android пробуджував NectarLink у зоні дії BLE.</string>
+    <string name="guide_doctor_opt_1">Пробуджувати, коли ПК поруч: пов\'язує ПК, щоб Android пробуджував Bifrost у зоні дії BLE.</string>
     <string name="guide_doctor_privacy">Діагностика виконується локально між телефоном і спареним ПК.</string>
     <string name="guide_doctor_limits">Економію заряду деяких виробників треба перевести в режим «Без обмежень».</string>
     <string name="pair_link_title">Спарити з %1$s?</string>
@@ -1450,9 +1450,9 @@
     <string name="pair_link_unknown_pc">цей пристрій</string>
     <string name="data_clear_failed">Частину історії не вдалося очистити. Спробуйте ще раз.</string>
     <string name="channel_updates">Оновлення</string>
-    <string name="update_ready_title">NectarLink %1$s готовий</string>
+    <string name="update_ready_title">Bifrost %1$s готовий</string>
     <string name="update_ready_text">Натисніть, щоб встановити оновлення.</string>
-    <string name="update_done_title">NectarLink оновлено до %1$s</string>
+    <string name="update_done_title">Bifrost оновлено до %1$s</string>
     <string name="update_done_text">Натисніть, щоб відкрити. ПК перепідключаться самі.</string>
     <string name="update_auto_title">Встановлювати оновлення автоматично</string>
     <string name="update_auto_text">Нові версії з GitHub встановлюються у фоні.</string>
@@ -1466,9 +1466,9 @@
 
     <string name="home_guide_title">Посібник</string>
     <string name="home_whats_new_guide">Нове: огляд функцій</string>
-    <string name="home_guide_card_body">Перегляньте всі функції NectarLink, перевірте дозволи або натисніть «Показати», щоб перейти просто до будь-якого керування.</string>
+    <string name="home_guide_card_body">Перегляньте всі функції Bifrost, перевірте дозволи або натисніть «Показати», щоб перейти просто до будь-якого керування.</string>
     <string name="home_no_pc_paired">ПК ще не спарено</string>
-    <string name="home_no_pc_body">Відкрийте NectarLink на ПК з Windows чи Linux, щоб спарити за QR-кодом або через виявлення в мережі, або знову відкрийте покрокове налаштування.</string>
+    <string name="home_no_pc_body">Відкрийте Bifrost на ПК з Windows чи Linux, щоб спарити за QR-кодом або через виявлення в мережі, або знову відкрийте покрокове налаштування.</string>
     <string name="home_background_clipboard_title">Буфер обміну у фоні й повне керування</string>
     <string name="home_background_clipboard_body">Синхронізуйте буфер обміну у фоні й увімкніть сенсорне керування через бездротове налагодження.</string>
     <string name="home_section_screen">Екран, камера й введення</string>
@@ -1520,27 +1520,27 @@
 
     <!-- Pause for banking apps -->
     <string name="banking_title">Пауза для банківських застосунків</string>
-    <string name="banking_text">Деякі банківські застосунки не відкриваються, поки ввімкнено параметри розробника, налагодження чи службу спеціальних можливостей. Виберіть їх тут: NectarLink вимикатиме це, поки вони відкриті, і вмикатиме знову, коли ви з них вийдете.</string>
+    <string name="banking_text">Деякі банківські застосунки не відкриваються, поки ввімкнено параметри розробника, налагодження чи службу спеціальних можливостей. Виберіть їх тут: Bifrost вимикатиме це, поки вони відкриті, і вмикатиме знову, коли ви з них вийдете.</string>
     <plurals name="banking_chosen">
         <item quantity="one">Вибрано %1$d застосунок</item>
         <item quantity="few">Вибрано %1$d застосунки</item>
         <item quantity="many">Вибрано %1$d застосунків</item>
         <item quantity="other">Вибрано %1$d застосунку</item>
     </plurals>
-    <string name="banking_needs_elevated">Потрібно один раз налаштувати Elevated, щоб NectarLink міг змінювати ці налаштування.</string>
-    <string name="banking_needs_usage">Дозвольте доступ до статистики використання, щоб NectarLink бачив, коли відкрито банківський застосунок.</string>
+    <string name="banking_needs_elevated">Потрібно один раз налаштувати Elevated, щоб Bifrost міг змінювати ці налаштування.</string>
+    <string name="banking_needs_usage">Дозвольте доступ до статистики використання, щоб Bifrost бачив, коли відкрито банківський застосунок.</string>
     <string name="banking_paused_now">Зараз призупинено для банківського застосунку.</string>
     <string name="banking_choose">Вибрати застосунки</string>
     <string name="banking_pick_title">Банківські застосунки</string>
     <string name="banking_search">Пошук застосунків</string>
     <string name="banking_shortcut">Додати ярлик</string>
-    <string name="banking_shortcut_hint">Якщо застосунок однаково не відкривається, відкривайте його з ярлика: NectarLink спершу призупиниться, а потім відкриє його.</string>
+    <string name="banking_shortcut_hint">Якщо застосунок однаково не відкривається, відкривайте його з ярлика: Bifrost спершу призупиниться, а потім відкриє його.</string>
     <string name="banking_channel">Пауза для банківських застосунків</string>
     <string name="banking_paused_title">Призупинено для банківського застосунку</string>
-    <string name="banking_paused_text">Параметри розробника, налагодження й служба спеціальних можливостей NectarLink вимкнені, доки ви з нього не вийдете.</string>
+    <string name="banking_paused_text">Параметри розробника, налагодження й служба спеціальних можливостей Bifrost вимкнені, доки ви з нього не вийдете.</string>
     <string name="banking_turn_back_on">Увімкнути знову</string>
     <string name="action_done">Готово</string>
-    <!-- The phone's name as PCs see it when NectarLink runs in another Android profile: "Pixel 9a (Work)". -->
+    <!-- The phone's name as PCs see it when Bifrost runs in another Android profile: "Pixel 9a (Work)". -->
     <string name="device_name_in_profile">%1$s (%2$s)</string>
     <string name="profile_work">Робочий</string>
     <string name="profile_other">Другий профіль</string>
@@ -1586,13 +1586,13 @@
     <string name="report_area_files">Файли й фото</string>
     <string name="report_area_notifications">Сповіщення</string>
     <string name="report_area_other">Щось інше</string>
-    <string name="report_other_hint">Яка частина NectarLink?</string>
+    <string name="report_other_hint">Яка частина Bifrost?</string>
     <string name="report_what">Що сталося?</string>
     <string name="report_what_hint">Що ви робили, чого очікували і що сталося натомість.</string>
     <string name="report_just_now">Це сталося щойно</string>
     <string name="report_next">Далі</string>
     <string name="report_back">Назад</string>
-    <string name="report_public">Це все, що є у звіті. Він буде публічним на GitHub. У ньому немає імен, повідомлень, файлів, номерів чи адрес з NectarLink, лише те, що ви написали вище.</string>
+    <string name="report_public">Це все, що є у звіті. Він буде публічним на GitHub. У ньому немає імен, повідомлень, файлів, номерів чи адрес з Bifrost, лише те, що ви написали вище.</string>
     <string name="report_contact_warning">Схоже, у написаному є адреса електронної пошти чи номер телефона. Звіти публічні, тож поверніться й вилучіть їх, якщо не хочете ними ділитися.</string>
     <string name="report_part_devices">Про пристрої</string>
     <string name="report_part_checks">Перевірки</string>
@@ -1606,7 +1606,7 @@
     <string name="report_sending">Надсилання звіту</string>
     <string name="report_filed">Надіслано. Це звіт №%1$d.</string>
     <string name="report_queued">Надіслано. Невдовзі його буде зареєстровано.</string>
-    <string name="report_later">NectarLink не зміг зв\'язатися зі службою звітів. Він сам надішле звіт пізніше.</string>
+    <string name="report_later">Bifrost не зміг зв\'язатися зі службою звітів. Він сам надішле звіт пізніше.</string>
     <string name="report_limited">Із цієї мережі сьогодні надійшло забагато звітів. Скористайтеся «Відкрити на GitHub» або надішліть завтра.</string>
     <string name="report_failed">Не вдалося надіслати звіт. Скористайтеся «Відкрити на GitHub».</string>
     <string name="report_view">Переглянути</string>
@@ -1624,12 +1624,12 @@
     <string name="report_reply_title">На ваш звіт відповіли</string>
     <string name="report_closed_title">Ваш звіт закрито</string>
     <string name="crash_card_sent">Дякуємо, звіт про збій надіслано</string>
-    <string name="crash_card_title">NectarLink несподівано закрився</string>
+    <string name="crash_card_title">Bifrost несподівано закрився</string>
     <string name="crash_card_failed">Не вдалося надіслати звіт про збій. Натисніть «Спершу переглянути», щоб надіслати його іншим способом.</string>
-    <string name="crash_card_body">Звіт про збій допоможе його виправити. У ньому лише місце в NectarLink, де стався збій, і версії, якими ви користуєтеся, нічого особистого.</string>
+    <string name="crash_card_body">Звіт про збій допоможе його виправити. У ньому лише місце в Bifrost, де стався збій, і версії, якими ви користуєтеся, нічого особистого.</string>
     <string name="crash_card_look">Спершу переглянути</string>
     <string name="crash_card_off">Не питати про збої</string>
-    <string name="crash_card_fixed">Цей збій виправлено в NectarLink %1$s. Оновіться, щоб отримати виправлення.</string>
+    <string name="crash_card_fixed">Цей збій виправлено в Bifrost %1$s. Оновіться, щоб отримати виправлення.</string>
     <string name="crash_card_update">Оновити</string>
     <!-- What's new (#461) -->
     <string name="whats_new_dot">Нові зміни</string>
@@ -1652,11 +1652,11 @@
     <string name="community_discord_title">Discord</string>
     <string name="community_discord_body">Наш сервер. Ставте запитання, діліться ідеями й пробуйте нові збірки разом з іншими.</string>
     <string name="community_x_title">𝕏</string>
-    <string name="community_x_body">Стежте за мною. Я пишу про те, що готується в NectarLink, і про інші свої проєкти.</string>
+    <string name="community_x_body">Стежте за мною. Я пишу про те, що готується в Bifrost, і про інші свої проєкти.</string>
     <string name="community_github_title">GitHub</string>
     <string name="community_github_body">Вихідний код, issues і релізи.</string>
     <string name="community_invite_title">Поспілкуймося в Discord</string>
-    <string name="community_invite_text">Запитання, ідеї й ранні збірки — разом з тими, хто створює NectarLink і користується ним.</string>
+    <string name="community_invite_text">Запитання, ідеї й ранні збірки — разом з тими, хто створює Bifrost і користується ним.</string>
     <string name="community_invite_join">Приєднатися до Discord</string>
     <string name="community_invite_later">Не зараз</string>
     <string name="settings_daily_count_title">Надсилати анонімний щоденний підрахунок</string>
@@ -1681,7 +1681,7 @@
     <string name="report_reply_later">Не вдалося надіслати. Перевірте з\'єднання й спробуйте знову.</string>
     <string name="your_reports_title">Ваші звіти</string>
     <string name="your_reports_check">Перевірити відповіді</string>
-    <string name="your_reports_intro">Звіти, надіслані з NectarLink, лишаються тут 30 днів разом із відповідями. Відповідати можна звідси без облікового запису GitHub. Відповіді публічні на GitHub, як і звіт.</string>
+    <string name="your_reports_intro">Звіти, надіслані з Bifrost, лишаються тут 30 днів разом із відповідями. Відповідати можна звідси без облікового запису GitHub. Відповіді публічні на GitHub, як і звіт.</string>
     <string name="your_reports_none">З цього телефона ще не надсилали звітів.</string>
     <string name="your_reports_waiting">Чекає на реєстрацію</string>
     <string name="your_reports_closed">Звіт #%1$d · закрито</string>
@@ -1690,7 +1690,7 @@
     <string name="your_reports_on_github">На GitHub</string>
     <string name="your_reports_load_failed">Не вдалося завантажити відповіді. Перевірте з\'єднання й спробуйте знову.</string>
     <string name="your_reports_no_answers">Відповідей поки немає. Коли з\'явиться відповідь, прийде сповіщення.</string>
-    <string name="your_reports_reply_on_github">Цей звіт надіслано до появи відповідей із NectarLink, тож відповідайте на GitHub.</string>
+    <string name="your_reports_reply_on_github">Цей звіт надіслано до появи відповідей із Bifrost, тож відповідайте на GitHub.</string>
     <string name="your_reports_reply_sent">Надіслано. Відповідь тепер у звіті.</string>
     <string name="your_reports_sending">Надсилання</string>
     <string name="your_reports_send">Надіслати</string>
