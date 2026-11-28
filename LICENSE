@@ -1,0 +1,8 @@
+Bifrost is a multi-licensed monorepo combining components from NectarLink and PILLAR:
+
+- Core Rust crates (`core/`): Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt)
+- Android application (`android/`): GNU General Public License v3.0 or later (LICENSES/GPL-3.0-or-later.txt) with LICENSES/APP-STORE-EXCEPTION.md
+- Desktop application (`desktop/`): MIT License (desktop/LICENSE)
+- Third-party crates & fonts (`third_party/`, `assets/fonts/`): Respective MIT, Apache-2.0, and SIL OFL 1.1 licenses
+
+See THIRD_PARTY_LICENSES.md for complete attributions and license notices.

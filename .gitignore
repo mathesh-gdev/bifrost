@@ -1,0 +1,58 @@
+# Upstream reference clones
+_upstream/
+
+# Secrets & signing
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+
+# Rust / Cargo
+/target/
+**/target/
+**/*.rs.bk
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+desktop/dist/
+desktop/dist-ssr/
+
+# Android / Gradle
+.gradle/
+**/.gradle/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+android/**/jniLibs/
+.kotlin/
+**/.kotlin/
+
+# Logs, local overrides & OS
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.local
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.suo
+*.sln
+*.sw?
