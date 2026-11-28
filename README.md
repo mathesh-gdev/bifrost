@@ -19,6 +19,12 @@ Bifrost connects a Windows desktop and an Android device directly on your local 
 
 ---
 
+## Downloads
+
+Prebuilt Windows installers (`*-setup.exe`, `*.msi`) and the Android APK (`*.apk`) are published on the **[Releases page](https://github.com/mathesh-gdev/bifrost/releases/latest)**.
+
+---
+
 ## Repository Structure
 
 ```text
