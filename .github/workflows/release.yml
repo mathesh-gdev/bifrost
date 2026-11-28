@@ -96,7 +96,7 @@ jobs:
 
       - name: Run Android Unit Tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Decode Signing Keystore (if configured)
         if: env.ANDROID_KEYSTORE != ''
