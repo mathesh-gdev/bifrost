@@ -41,12 +41,12 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
 /// before. It must be clearly longer than QUIC's keep-alive interval
 /// (`KEEP_ALIVE_INTERVAL` in node.rs): a keepalive comes a little after 5 s,
 /// and a window of exactly 5 s sometimes caught none and pinged for nothing.
-/// A peer that's gone is found in about 11.5 to 18.5 s (one silent window,
-/// then the 3 s ping and its 1.5 s retry), as before.
+/// A peer that's gone is found in about 15 to 22 s (one silent window,
+/// then the 5 s ping and its 3 s retry), tolerating brief Doze/Wi-Fi stalls.
 const EVIDENCE_WINDOW: Duration = Duration::from_secs(7);
 const _: () = assert!(EVIDENCE_WINDOW.as_millis() >= crate::node::KEEP_ALIVE_INTERVAL.as_millis() + 2000);
-const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(3000);
-const HEARTBEAT_RETRY_TIMEOUT: Duration = Duration::from_millis(1500);
+const HEARTBEAT_TIMEOUT: Duration = Duration::from_millis(5000);
+const HEARTBEAT_RETRY_TIMEOUT: Duration = Duration::from_millis(3000);
 const OUTBOX_CAPACITY: usize = 256;
 
 /// QUIC close code used when a duplicate connection is dropped.

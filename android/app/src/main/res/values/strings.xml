@@ -81,6 +81,8 @@
     <string name="media_seek">Position in the track</string>
     <string name="action_send_files">Send files</string>
     <string name="action_send_folder">Send a folder</string>
+    <string name="action_send">Send</string>
+    <string name="send_confirm_title">Send to \"%1$s\"?</string>
     <string name="input_service_label">Bifrost: control from your PC</string>
     <string name="input_service_description">Lets your PC\'s mouse and keyboard tap, swipe and type on this phone while you share its screen with a paired PC. It reads nothing else.</string>
     <string name="settings_control">Control from your PC</string>

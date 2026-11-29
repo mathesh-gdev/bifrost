@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Bifrost",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "identifier": "com.bifrost.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,6 +34,19 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": ["icons/icon.ico"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBNzU1QzA1MkNDNTBBNzcKUldSM0NzVXNCVngxcXRzK3Y2ekxRVGxSK25aNytHNG5sSCtPMHBUdk4rOWZPVTZ5NXdlRkk3ZGYK",
+      "endpoints": [
+        "https://github.com/mathesh-gdev/bifrost/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
+

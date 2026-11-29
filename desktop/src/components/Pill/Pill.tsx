@@ -1,27 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useSpring, useTransform, AnimatePresence } from "motion/react";
+import { listen } from "@tauri-apps/api/event";
 import { usePillState } from "../../hooks/usePillState";
 import { useTimer } from "../../hooks/useTimer";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useVolume } from "../../hooks/useVolume";
 import { useAutoStart } from "../../hooks/useAutoStart";
+import { useAutoUpdater } from "../../hooks/useAutoUpdater";
 import { useBrightness } from "../../hooks/useBrightness";
 import { useAudioDevices } from "../../hooks/useAudioDevices";
 import { usePerAppMixer } from "../../hooks/usePerAppMixer";
 import {
   AppWindow,
   Bell,
+  Camera,
   CheckSquare,
   ChevronUp,
   Clipboard,
+  Download,
   Folder,
+  Mic,
   Music,
   Phone,
   PhoneOff,
+  Pin,
   Settings,
   Smartphone,
   Timer,
   VolumeX,
+  X,
 } from "lucide-react";
 import { useNotifications } from "../../hooks/useNotifications";
 import { useBattery } from "../../hooks/useBattery";
@@ -31,7 +38,9 @@ import { useFileShelf } from "../../hooks/useFileShelf";
 import { useProductivity } from "../../hooks/useProductivity";
 import { useAppearance, hexToRgba } from "../../hooks/useAppearance";
 import { useSettings } from "../../hooks/useSettings";
-import { useRecentApps } from "../../hooks/useRecentApps";
+import { useRecentApps, type RecentAppItem } from "../../hooks/useRecentApps";
+import { useGamingOsd } from "../../hooks/useGamingOsd";
+import { usePrivacyStatus } from "../../hooks/usePrivacyStatus";
 import { useAdaptivePolling } from "../../hooks/useAdaptivePolling";
 import { useScreenReader, useAnnounceListChange, ScreenReaderLiveRegions } from "../../hooks/useScreenReader";
 import { useDesktopGestures } from "../../hooks/useDesktopGestures";
@@ -43,13 +52,14 @@ import { TimerExpanded } from "./modules/TimerModule";
 import { MediaExpanded, MediaIndicator } from "./modules/MediaModule";
 import { QuickSettings } from "./modules/VolumeModule";
 import { LinkMirrorModule } from "./modules/LinkMirrorModule";
+import { CallsModule } from "./modules/CallsModule";
 import { ClipboardModule } from "./modules/ClipboardModule";
 import { FileShelfModule } from "./modules/FileShelfModule";
 import { ProductivityModule } from "./modules/ProductivityModule";
 import { SystemMonitor } from "./modules/SystemMonitor";
 import { StateIndicators, TimerMiniProgress } from "./indicators/StateIndicators";
 import { createFocusTrap } from "../../utils/focusTrap";
-import { tauriInvoke } from "../../lib/tauri";
+import { isTauriAvailable, tauriInvoke } from "../../lib/tauri";
 import { fireAndForget } from "../../lib/fireAndForget";
 import { platformApi } from "../../lib/platform";
 import type { WorkflowActionEnvelope } from "../../types/workflows";
@@ -63,6 +73,7 @@ type ExpandedTab =
   | "media"
   | "notifications"
   | "link"
+  | "calls"
   | "clipboard"
   | "shelf"
   | "settings"
@@ -78,6 +89,7 @@ const EXPANDED_TAB_CONFIG: Array<{
   { id: "media", label: "Media", Icon: Music, ariaLabel: "Media controls" },
   { id: "notifications", label: "Notifs", Icon: Bell, ariaLabel: "Notifications", hasBadge: true },
   { id: "link", label: "Link", Icon: Smartphone, ariaLabel: "Phone Link and Screen Mirror" },
+  { id: "calls", label: "Calls", Icon: Phone, ariaLabel: "Phone Calls and Dialer" },
   { id: "clipboard", label: "Clip", Icon: Clipboard, ariaLabel: "Clipboard Vault" },
   { id: "shelf", label: "Shelf", Icon: Folder, ariaLabel: "Desktop File Shelf and Share" },
   { id: "productivity", label: "Focus", Icon: CheckSquare, ariaLabel: "Productivity module" },
@@ -134,7 +146,7 @@ function panelHasUnsavedDraft(container: HTMLElement | null): boolean {
   return value.trim().length > 0;
 }
 
-export function Pill() {
+export function Pill({ isHidden = false }: { isHidden?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const {
     isBooting,
@@ -272,6 +284,8 @@ export function Pill() {
     recentSources,
     timeline,
     playbackInfo,
+    installedPlayers,
+    isScanningPlayers,
     playPause,
     next: mediaNext,
     previous: mediaPrevious,
@@ -279,7 +293,12 @@ export function Pill() {
     toggleShuffle,
     seekTo,
     pauseOtherSessions,
+    scanInstalledPlayers,
+    launchMediaPlayer,
   } = useMediaSession(1500); // Poll every 1.5s (reduced from 600ms to avoid saturating backend)
+
+  // Auto-updater hook
+  const updater = useAutoUpdater();
 
   // Volume hook
   const {
@@ -352,8 +371,25 @@ export function Pill() {
   const isNotch = appearance.active.mode === "notch";
 
   // Centralized settings (motion, behavior, timer persistence)
-  const { settings: appSettings, update: updateSettings } = useSettings();
+  const { settings: appSettings, update: updateSettings, reload: reloadSettings } = useSettings();
   const use12hClock = appSettings.behavior.time_format === "12h";
+  const [systemUserName, setSystemUserName] = useState("");
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    let active = true;
+    void tauriInvoke<string>("get_system_user_name")
+      .then((name) => {
+        if (active && typeof name === "string" && name.trim()) {
+          setSystemUserName(name.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const greetingName = appSettings.behavior.user_name.trim() || systemUserName;
+  const greetingText = greetingName ? `Hey, ${greetingName}` : "Hey!";
 
   // Album art accent color polling
   const [albumAccentColor, setAlbumAccentColor] = useState<string | null>(null);
@@ -427,11 +463,21 @@ export function Pill() {
   const { recentApps, refreshRecentApps, focusRecentApp } = useRecentApps(
     !isBooting && !isExpanded && !isTucked
   );
+  const isGamingOsd = Boolean(appSettings.gaming_osd?.enabled);
+  const { stats: gamingStats } = useGamingOsd(isGamingOsd);
+  const privacy = usePrivacyStatus(true);
+  const [ctrlClickThrough, setCtrlClickThrough] = useState(false);
+  const [appMenuState, setAppMenuState] = useState<{
+    app: RecentAppItem;
+    x: number;
+    y: number;
+  } | null>(null);
   const [isDraggingPill, setIsDraggingPill] = useState(false);
   const isDraggingPillRef = useRef(false);
   const suppressNextClickRef = useRef(false);
   const tuckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [bootPhase, setBootPhase] = useState<"dot" | "morph" | "complete">("dot");
+  const [bootPhase, setBootPhase] = useState<"dot" | "morph" | "greet" | "complete">("dot");
+  const greetPillWidth = Math.min(280, Math.max(230, 88 + greetingText.length * 10));
   const [activeTab, setActiveTab] = useState<ExpandedTab>("timer");
   const [notificationsView, setNotificationsView] = useState<"live" | "history">("live");
   const [time, setTime] = useState(() => getClockParts(use12hClock).time);
@@ -585,9 +631,11 @@ export function Pill() {
       return;
     }
 
+    let cancelled = false;
     const sequence = async () => {
       // Phase 1: Dot appears
       await new Promise((r) => setTimeout(r, bootAnimationDuration.dotAppear));
+      if (cancelled) return;
 
       // Phase 2: Morph to pill (idle size)
       setBootPhase("morph");
@@ -596,16 +644,19 @@ export function Pill() {
       borderRadiusBottom.set(pillDimensions.idle.borderRadius);
       borderRadiusTop.set(isNotch ? 0 : pillDimensions.idle.borderRadius);
 
-      await new Promise((r) => setTimeout(r, bootAnimationDuration.morphToPill));
+      await new Promise((r) => setTimeout(r, 320));
+      if (cancelled) return;
 
-      // Phase 3: Zoom in like hover, then back out
-      width.set(pillDimensions.hover.width);
+      // Phase 3: Greeting flourish
+      setBootPhase("greet");
+      width.set(greetPillWidth);
       height.set(pillDimensions.hover.height);
       borderRadiusBottom.set(pillDimensions.hover.borderRadius);
       borderRadiusTop.set(isNotch ? 0 : pillDimensions.hover.borderRadius);
       shadowOpacity.set(0.25);
 
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 850));
+      if (cancelled) return;
 
       // Complete → settles back to idle size
       setBootPhase("complete");
@@ -613,28 +664,15 @@ export function Pill() {
     };
 
     sequence();
-  }, [isBooting, width, height, borderRadiusTop, borderRadiusBottom, isNotch, shadowOpacity, completeBootAnimation, reducedMotion]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isBooting, width, height, borderRadiusTop, borderRadiusBottom, isNotch, shadowOpacity, completeBootAnimation, reducedMotion, greetPillWidth]);
 
   // Single place for hover/expanded/unhover: one visual state → one target style
   const visualState: PillVisualState = isExpanded ? "expanded" : isHovering ? "hover" : "idle";
 
-  // Update dimensions from current visual state (keeps animations smooth, logic simple)
-  useEffect(() => {
-    if (isBooting) return;
-    const target = getPillTargetStyle(visualState, {
-      hasMedia: showMediaInIdle,
-      hasBattery: showBatteryInIdle,
-      hasNotifications: hasNotificationBadge,
-      is12hClock: use12hClock,
-    });
-    width.set(target.width);
-    height.set(target.height);
-    borderRadiusBottom.set(target.borderRadius);
-    borderRadiusTop.set(isNotch ? 0 : target.borderRadius);
-    shadowOpacity.set(target.shadow);
-  }, [isBooting, visualState, isNotch, showMediaInIdle, showBatteryInIdle, hasNotificationBadge, use12hClock, width, height, borderRadiusTop, borderRadiusBottom, shadowOpacity]);
-
-  // Keep window receiving clicks normally, and switch to click-through while tucked for 5s.
+  // Keep window receiving clicks normally, and switch to click-through while tucked or hidden.
   useEffect(() => {
     let active = true;
     const applyClickThrough = async (ignore: boolean) => {
@@ -643,11 +681,11 @@ export function Pill() {
         console.error("Failed to set click through");
       }
     };
-    applyClickThrough(isTucked);
+    applyClickThrough(isTucked || isHidden);
     return () => {
       active = false;
     };
-  }, [isTucked]);
+  }, [isTucked, isHidden]);
 
   useEffect(() => {
     return () => {
@@ -782,8 +820,8 @@ export function Pill() {
     [isExpanded, isTucked, updateSettings]
   );
 
-  // Resize and position window when expanded or when call/notification/transfer toast is showing
-  // Mutually exclude collapsed banners by priority: activeCall > notification > transfer
+  // Resize and position window when expanded or when call/notification/transfer/update toast is showing
+  // Mutually exclude collapsed banners by priority: activeCall > notification > transfer > update
   const hasActiveCallBanner = !isExpanded && !!bifrost.snapshot.activeCall;
   const hasNotificationBanner =
     !isExpanded &&
@@ -795,7 +833,15 @@ export function Pill() {
     !hasActiveCallBanner &&
     !hasNotificationBanner &&
     !!bifrost.latestTransfer;
-  const showCollapsedToast = hasActiveCallBanner || hasNotificationBanner || hasTransferBanner;
+  const hasUpdateBanner =
+    !isExpanded &&
+    !hasActiveCallBanner &&
+    !hasNotificationBanner &&
+    !hasTransferBanner &&
+    updater.status === "available" &&
+    !updater.dismissedPrompt;
+  const showCollapsedToast =
+    hasActiveCallBanner || hasNotificationBanner || hasTransferBanner || hasUpdateBanner;
   const showRecentAppsDock =
     isHovering &&
     !isExpanded &&
@@ -803,38 +849,99 @@ export function Pill() {
     !isDraggingPill &&
     !showCollapsedToast &&
     recentApps.length > 0;
-  // Compute actual collapsed/hover pill width based on active indicators (matches getPillTargetStyle logic)
+
+  const hasPrivacyAlert = privacy.camera_active || privacy.mic_active;
+  const showSplitPill =
+    !isBooting &&
+    !isExpanded &&
+    !isHovering &&
+    !isTucked &&
+    !isGamingOsd &&
+    showMediaInIdle &&
+    (hasNotificationBadge || hasPrivacyAlert);
+
+  // Update dimensions from current visual state (keeps animations smooth, logic simple)
+  useEffect(() => {
+    if (isBooting) return;
+    const target = getPillTargetStyle(visualState, {
+      hasMedia: showMediaInIdle,
+      hasBattery: showBatteryInIdle,
+      hasNotifications: showSplitPill ? false : hasNotificationBadge,
+      is12hClock: use12hClock,
+      showRecentAppsDock,
+      activeTab,
+      isGamingOsd: isGamingOsd && !isExpanded && !isHovering,
+      hasPrivacyDots: !showSplitPill && hasPrivacyAlert,
+    });
+    width.set(target.width);
+    height.set(target.height);
+    borderRadiusBottom.set(target.borderRadius);
+    borderRadiusTop.set(isNotch ? 0 : target.borderRadius);
+    shadowOpacity.set(target.shadow);
+  }, [
+    isBooting,
+    visualState,
+    isNotch,
+    showMediaInIdle,
+    showBatteryInIdle,
+    hasNotificationBadge,
+    showSplitPill,
+    use12hClock,
+    showRecentAppsDock,
+    activeTab,
+    isGamingOsd,
+    isExpanded,
+    isHovering,
+    hasPrivacyAlert,
+    width,
+    height,
+    borderRadiusTop,
+    borderRadiusBottom,
+    shadowOpacity,
+  ]);
+
+  // Compute actual collapsed/hover pill target based on active indicators (matches getPillTargetStyle logic)
+  const expandedTargetStyle = getPillTargetStyle("expanded", { activeTab });
+  const collapsedTargetStyle = getPillTargetStyle(isHovering ? "hover" : "idle", {
+    hasMedia: showMediaInIdle,
+    hasBattery: showBatteryInIdle,
+    hasNotifications: showSplitPill ? false : hasNotificationBadge,
+    is12hClock: use12hClock,
+    showRecentAppsDock,
+    isGamingOsd: isGamingOsd && !isHovering,
+    hasPrivacyDots: !showSplitPill && hasPrivacyAlert,
+  });
+  const isGreetingBoot = isBooting && bootPhase === "greet";
   const idlePillWidth = isExpanded
-    ? pillDimensions.expanded.width
-    : getPillTargetStyle(isHovering ? "hover" : "idle", {
-        hasMedia: showMediaInIdle,
-        hasBattery: showBatteryInIdle,
-        hasNotifications: hasNotificationBadge,
-        is12hClock: use12hClock,
-      }).width;
+    ? expandedTargetStyle.width
+    : isGreetingBoot
+      ? greetPillWidth
+      : collapsedTargetStyle.width;
   useEffect(() => {
     if (isDraggingPill) return;
     const resizeAndCenter = async () => {
-      const pillWidth = isExpanded ? pillDimensions.expanded.width : idlePillWidth;
-      const pillHeight = isExpanded ? pillDimensions.expanded.height : pillDimensions.idle.height;
+      const pillWidth = isExpanded ? expandedTargetStyle.width : idlePillWidth;
+      const pillHeight = isExpanded
+        ? expandedTargetStyle.height
+        : isGreetingBoot
+          ? pillDimensions.hover.height
+          : showRecentAppsDock
+            ? collapsedTargetStyle.height
+            : collapsedTargetStyle.height;
       // Toast is 300-380px wide, so the window must be wide enough to contain it
+      const splitPad = showSplitPill ? 120 : 0;
       const w = showCollapsedToast
-        ? Math.max(pillWidth + 60, 420)
-        : showRecentAppsDock
-          ? Math.max(pillWidth + 60, 260)
-          : pillWidth + 60;
+        ? Math.max(pillWidth + 60 + splitPad, 420)
+        : pillWidth + 60 + splitPad;
       // Toast needs: 10px gap + ~120px toast height + 20px breathing room = ~150px below pill
-      // Recent apps dock needs ~56px below the hovered pill so all 5 icons are clickable
-      // When collapsed with no popup, use exact pill dimensions to avoid blocking clicks below
+      // When collapsed with no popup (including when recent apps dock is inside the pill), extraHeight is 0
       const extraHeight = isExpanded
         ? 100
         : hasActiveCallBanner
           ? 180
           : showCollapsedToast
             ? 160
-            : showRecentAppsDock
-              ? 56
-              : 0;
+            : 0;
       const h = pillHeight + extraHeight;
       const ok = await tauriInvoke("resize_and_center", {
         width: w,
@@ -851,9 +958,15 @@ export function Pill() {
   }, [
     isExpanded,
     isHovering,
+    isGreetingBoot,
+    greetPillWidth,
     hasActiveCallBanner,
     showCollapsedToast,
     showRecentAppsDock,
+    showSplitPill,
+    expandedTargetStyle.width,
+    expandedTargetStyle.height,
+    collapsedTargetStyle.height,
     idlePillWidth,
     isDraggingPill,
     appSettings.layout.monitor_name,
@@ -1003,6 +1116,7 @@ export function Pill() {
         media: "Media",
         notifications: "Notifications",
         link: "Phone Link and Mirror",
+        calls: "Phone Calls and Dialer",
         clipboard: "Clipboard Vault",
         shelf: "Desktop File Shelf",
         settings: "Settings",
@@ -1091,6 +1205,44 @@ export function Pill() {
 
   useWorkflowEvents(executeWorkflowAction);
 
+  // Backend tray/menu events: tuck 5s, settings updated (e.g. Recenter Island), check updates
+  const checkForUpdatesRef = useRef(updater.checkForUpdates);
+  checkForUpdatesRef.current = updater.checkForUpdates;
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    let active = true;
+    const cleanups: Array<() => void> = [];
+
+    listen("bifrost-tuck-5s", () => {
+      if (active) tuckForFiveSeconds();
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    listen("bifrost-settings-updated", () => {
+      if (active) void reloadSettings();
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    listen("bifrost-check-updates", () => {
+      if (!active) return;
+      expandPill();
+      setActiveTab("settings");
+      void checkForUpdatesRef.current();
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+      cleanups.forEach((fn) => fn());
+    };
+  }, [tuckForFiveSeconds, reloadSettings, expandPill]);
+
   const triggerWorkflowAction = useCallback(async (id: WorkflowActionEnvelope["id"], args?: Record<string, unknown>) => {
     const envelope: WorkflowActionEnvelope = {
       id,
@@ -1132,6 +1284,50 @@ export function Pill() {
     };
   }, [isExpanded, handleClickOutside]);
 
+  // Ctrl + Hover instant click-through so underlying buttons are always clickable
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Control" && ctrlClickThrough) {
+        setCtrlClickThrough(false);
+        void tauriInvoke("set_click_through", { ignore: false }, { silent: true });
+      }
+    };
+    const onBlur = () => {
+      if (ctrlClickThrough) {
+        setCtrlClickThrough(false);
+        void tauriInvoke("set_click_through", { ignore: false }, { silent: true });
+      }
+    };
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    // Safety fallback: auto-restore click-through once user stops holding Ctrl or after brief delay
+    let restoreTimer: ReturnType<typeof setTimeout> | null = null;
+    if (ctrlClickThrough) {
+      void tauriInvoke("set_click_through", { ignore: true }, { silent: true });
+      restoreTimer = setTimeout(() => {
+        setCtrlClickThrough(false);
+        void tauriInvoke("set_click_through", { ignore: false }, { silent: true });
+      }, 2200);
+    } else {
+      void tauriInvoke("set_click_through", { ignore: false }, { silent: true });
+    }
+
+    return () => {
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      if (restoreTimer) clearTimeout(restoreTimer);
+    };
+  }, [ctrlClickThrough]);
+
+  const activeLinkedPeerId =
+    bifrost.snapshot.peers.find((p) => p.online)?.id ??
+    bifrost.snapshot.peers[0]?.id ??
+    null;
+
+  const isTransparentOsd = isGamingOsd && !isExpanded && !isHovering && !isBooting;
+
   return (
     <>
       {/* Live regions render here (Pill's own useScreenReader instance) so every
@@ -1150,28 +1346,40 @@ export function Pill() {
         width,
         height,
         borderRadius,
-        backdropFilter,
-        WebkitBackdropFilter: backdropFilter,
-        boxShadow,
+        backdropFilter: isTransparentOsd ? "none" : backdropFilter,
+        WebkitBackdropFilter: isTransparentOsd ? "none" : backdropFilter,
+        boxShadow: isTransparentOsd ? "none" : boxShadow,
         overflow: "visible",
-        pointerEvents: isTucked ? "none" : "auto",
-        background: isBooting && bootPhase === "dot"
+        pointerEvents: isTucked || ctrlClickThrough ? "none" : "auto",
+        background: isTransparentOsd
+          ? "transparent"
+          : isBooting && bootPhase === "dot"
           ? "radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(200,200,200,0.6) 100%)"
           : `linear-gradient(135deg, var(--bifrost-surface-primary) 0%, var(--bifrost-surface-secondary) 60%, rgba(15, 15, 18, 0.95) 100%)`,
-        border: `1px solid ${themeTokens.borderColor}`,
+        border: isTransparentOsd ? "1px solid transparent" : `1px solid ${themeTokens.borderColor}`,
       }}
       initial={{ opacity: 0, scale: 0, y: 0 }}
       animate={{ 
-        opacity: isTucked ? 0 : 1, 
+        opacity: isTucked ? 0 : ctrlClickThrough ? 0.25 : 1, 
         scale: 1,
         y: isTucked ? -44 : 0,
       }}
       transition={reducedMotion ? { duration: 0.1, ease: "easeOut" } : springConfig.bouncy}
-      onMouseEnter={() => {
+      onMouseEnter={(e) => {
+        if (e.ctrlKey) {
+          setCtrlClickThrough(true);
+          return;
+        }
         void refreshRecentApps();
         handleMouseEnter();
       }}
+      onMouseMove={(e) => {
+        if (e.ctrlKey && !ctrlClickThrough) {
+          setCtrlClickThrough(true);
+        }
+      }}
       onMouseLeave={() => {
+        setAppMenuState(null);
         if (isDraggingPillRef.current) return;
         handleMouseLeave();
       }}
@@ -1211,33 +1419,78 @@ export function Pill() {
       }}
     >
       {/* Glass overlay for depth */}
-      <motion.div
-        className="absolute inset-0 rounded-[inherit] pointer-events-none"
-        style={{
-          background: "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 50%)",
-          borderRadius,
-        }}
-      />
+      {!isTransparentOsd && (
+        <>
+          <motion.div
+            className="absolute inset-0 rounded-[inherit] pointer-events-none"
+            style={{
+              background: "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 50%)",
+              borderRadius,
+            }}
+          />
 
-      {/* Subtle border */}
-      <motion.div
-        className="absolute inset-0 rounded-[inherit] pointer-events-none"
-        style={{
-          border: fileShelf.isDraggingFile
-            ? "1px solid rgba(34, 211, 238, 0.75)"
-            : "1px solid rgba(255, 255, 255, 0.08)",
-          borderRadius,
-        }}
-      />
+          {/* Subtle border */}
+          <motion.div
+            className="absolute inset-0 rounded-[inherit] pointer-events-none"
+            style={{
+              border: fileShelf.isDraggingFile
+                ? "1px solid rgba(34, 211, 238, 0.75)"
+                : "1px solid rgba(255, 255, 255, 0.08)",
+              borderRadius,
+            }}
+          />
 
-      {/* Inner glow on top edge */}
-      <motion.div
-        className="absolute inset-x-0 top-0 h-[1px] rounded-t-[inherit] pointer-events-none"
-        style={{
-          background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%)",
-          borderRadius,
-        }}
-      />
+          {/* Inner glow on top edge */}
+          <motion.div
+            className="absolute inset-x-0 top-0 h-[1px] rounded-t-[inherit] pointer-events-none"
+            style={{
+              background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%)",
+              borderRadius,
+            }}
+          />
+        </>
+      )}
+
+      {/* Split-Pill Secondary Capsule (when media plays alongside notification / privacy alert) */}
+      <AnimatePresence>
+        {showSplitPill && (
+          <motion.button
+            key="split-pill-capsule"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (hasNotificationBadge) setActiveTab("notifications");
+              expandPill();
+            }}
+            initial={{ opacity: 0, x: -12, scale: 0.85 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -10, scale: 0.85 }}
+            transition={springConfig.snappy}
+            className="absolute top-0 h-[36px] px-2.5 rounded-full bg-[#0D0E12]/95 border border-white/15 flex items-center gap-1.5 shadow-md pointer-events-auto"
+            style={{ left: "calc(100% + 8px)" }}
+            title="Open alert details"
+          >
+            {privacy.camera_active && (
+              <span className="w-2 h-2 rounded-full bg-emerald-400" title={`Camera active: ${privacy.camera_app ?? "App"}`} />
+            )}
+            {privacy.mic_active && (
+              <span className="w-2 h-2 rounded-full bg-amber-400" title={`Mic active: ${privacy.mic_app ?? "App"}`} />
+            )}
+            {hasNotificationBadge && totalNotificationsCount > 0 && (
+              <NotificationIndicator
+                count={totalNotificationsCount}
+                appName={
+                  notifications[0]?.appName ||
+                  bifrost.snapshot.phoneNotifications[0]?.appName ||
+                  "Phone"
+                }
+                isNew={isNewNotification}
+                layoutId={undefined}
+              />
+            )}
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Timer progress ring around outer border (idle, hover, and expanded across Island & Notch) */}
       {hasTimerActive && (
@@ -1253,9 +1506,38 @@ export function Pill() {
       )}
 
       {/* Background state indicators */}
-      {backgroundStates.length > 0 && !isExpanded && (
-        <StateIndicators states={backgroundStates} position="right" />
+      {backgroundStates.length > 0 && !isExpanded && !isBooting && (
+        <StateIndicators
+          states={backgroundStates}
+          position="right"
+          compactTop={showRecentAppsDock}
+        />
       )}
+
+      {/* Boot Greeting Content */}
+      <AnimatePresence>
+        {isBooting && bootPhase === "greet" && (
+          <motion.div
+            key="boot-greeting"
+            className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none select-none overflow-hidden"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -5, scale: 0.96 }}
+            transition={{ duration: reducedMotion ? 0.08 : 0.22, ease: "easeOut" }}
+          >
+            <span className="text-[14px] font-semibold tracking-tight text-white truncate max-w-full">
+              {greetingName ? (
+                <>
+                  Hey,{" "}
+                  <span style={{ color: effectiveAccentColor }}>{greetingName}</span>
+                </>
+              ) : (
+                "Hey!"
+              )}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Incoming/Active Phone Call Dynamic Island Banner */}
       {hasActiveCallBanner && bifrost.snapshot.activeCall && (
@@ -1489,45 +1771,68 @@ export function Pill() {
         </div>
       )}
 
-      {/* Recent 5 apps quick-switch dock on hover (hover-bridged inside container) */}
+      {/* Auto-Updater Prompt Banner (below pill) */}
       <AnimatePresence>
-        {showRecentAppsDock && (
+        {hasUpdateBanner && updater.availableVersion && (
           <motion.div
-            key="recent-apps-dock"
-            className="absolute left-1/2 -translate-x-1/2 top-full pt-1.5 z-[90]"
-            initial={{ opacity: 0, y: -4, scale: 0.96 }}
+            key="update-prompt-banner"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.96 }}
-            transition={{ duration: reducedMotion ? 0.08 : 0.14 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+            transition={reducedMotion ? { duration: 0.08 } : springConfig.snappy}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
+            className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B]/95 backdrop-blur-md px-3 py-2.5"
+            style={{
+              top: "calc(100% + 10px)",
+              borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
+            }}
           >
-            <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#09090B]/95 border border-white/15 shadow-lg">
-              {recentApps.map((app) => (
-                <button
-                  key={app.id}
-                  type="button"
-                  title={`${app.name}${app.title ? ` — ${app.title}` : ""}`}
-                  aria-label={`Switch to ${app.name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void focusRecentApp(app);
-                    handleMouseLeave();
-                  }}
-                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/20 border border-white/10 hover:border-white/25 flex items-center justify-center transition-all hover:scale-105 active:scale-95 flex-shrink-0"
-                >
-                  {app.iconDataUrl ? (
-                    <img
-                      src={app.iconDataUrl}
-                      alt={app.name}
-                      className="w-4 h-4 object-contain pointer-events-none select-none"
-                      draggable={false}
-                    />
-                  ) : (
-                    <AppWindow className="w-4 h-4 text-white/80" strokeWidth={1.75} />
-                  )}
-                </button>
-              ))}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white tabular-nums">
+                  <Download
+                    className="w-3.5 h-3.5 flex-shrink-0"
+                    style={{ color: effectiveAccentColor }}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    Bifrost v{updater.availableVersion} is available
+                  </span>
+                </div>
+                {updater.releaseNotes && (
+                  <p className="mt-0.5 text-[10px] text-zinc-400 line-clamp-1">
+                    {updater.releaseNotes}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updater.dismissPrompt();
+                }}
+                className="h-7 px-2.5 rounded-md border border-white/10 bg-white/5 hover:bg-white/10 text-[10px] text-zinc-300 font-medium transition-colors"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void updater.installUpdate();
+                }}
+                style={{
+                  backgroundColor: effectiveAccentColor,
+                  color: "#09090B",
+                }}
+                className="h-7 px-2.5 rounded-md text-[10px] font-semibold hover:opacity-90 transition-opacity"
+              >
+                Update &amp; Restart
+              </button>
             </div>
           </motion.div>
         )}
@@ -1537,170 +1842,298 @@ export function Pill() {
       {!isBooting && !isExpanded && (
         <div
           ref={pillToggleRef}
-          className="absolute inset-0 flex items-center pointer-events-none select-none px-4"
-          style={{
-            fontVariantNumeric: "tabular-nums",
-            fontSize: "18px",
-            fontWeight: 600,
-            letterSpacing: "0.02em",
-          }}
+          className="absolute inset-0 flex flex-col justify-start rounded-[inherit] overflow-hidden pointer-events-none select-none"
         >
-          {fileShelf.isDraggingFile ? (
-            <div className="flex items-center justify-center w-full text-[12px] font-semibold text-cyan-300 tracking-wide">
-              Drop → Send to Phone / Shelf
-            </div>
-          ) : (
-            <>
-          {/* Left side: Media indicator — click waveform to open Music tab directly */}
-          <motion.div
-            className="flex items-center flex-shrink-0 min-w-0 overflow-hidden"
-            animate={{ width: showMediaInIdle ? 32 : 0 }}
-            transition={idleSlotAnimations.transition}
-          >
-            <AnimatePresence mode="wait">
-              {showMediaInIdle && (
-                <motion.div
-                  key="media"
-                  className="flex items-center flex-shrink-0"
-                  initial={idleSlotAnimations.left.initial}
-                  animate={idleSlotAnimations.left.animate}
-                  exit={idleSlotAnimations.left.exit}
-                  transition={idleSlotAnimations.transition}
-                >
-                  <button
-                    type="button"
-                    aria-label="Open Media tab"
-                    title="Open Media controls"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveTab("media");
-                      expandPill();
-                      triggerActivity();
-                    }}
-                    className="pointer-events-auto cursor-pointer p-1 -m-1 rounded hover:bg-white/10 transition-colors flex items-center"
-                  >
-                    <MediaIndicator isPlaying={true} />
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-
-          {/* Center: Time and timer — layout so position animates when left/right slots appear or disappear */}
-          <motion.div
-            layout
-            className="flex items-center justify-center gap-2 flex-1 min-w-0 overflow-hidden"
-            transition={idleSlotAnimations.transition}
-          >
-            <AnimatePresence mode="wait">
-              {hasTimerActive && !hasTimerAlert && (
-                <motion.span
-                  key="timer"
-                  style={{
-                    color: effectiveAccentColor,
-                    textShadow: `0 0 8px ${hexToRgba(effectiveAccentColor, 0.4)}`,
-                  }}
-                  initial={idleSlotAnimations.center.initial}
-                  animate={idleSlotAnimations.center.animate}
-                  exit={idleSlotAnimations.center.exit}
-                  transition={idleSlotAnimations.transition}
-                >
-                  {formatTime(timer.remainingSeconds)}
-                </motion.span>
-              )}
-              {hasTimerAlert && (
-                <motion.span
-                  key="alert"
-                  className="text-red-400"
-                  style={{ textShadow: "0 0 8px rgba(239, 68, 68, 0.5)" }}
-                  initial={idleSlotAnimations.center.initial}
-                  animate={{
-                    ...idleSlotAnimations.center.animate,
-                    // Steady opacity under reduced motion — no perpetual blink.
-                    opacity: reducedMotion ? 1 : [1, 0.5, 1],
-                  }}
-                  exit={idleSlotAnimations.center.exit}
-                  transition={{
-                    ...idleSlotAnimations.transition,
-                    ...(reducedMotion ? {} : { opacity: { duration: 1, repeat: Infinity } }),
-                  }}
-                >
-                  Done!
-                </motion.span>
-              )}
-              {!hasTimerActive && !hasTimerAlert && (
-                <motion.span
-                  key="time"
-                  className="inline-flex items-baseline"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
-                  initial={idleSlotAnimations.center.initial}
-                  animate={idleSlotAnimations.center.animate}
-                  exit={idleSlotAnimations.center.exit}
-                  transition={idleSlotAnimations.transition}
-                >
-                  {time.length > 0 ? (
-                    <>
-                      <span style={{ color: effectiveAccentColor, textShadow: `0 0 10px ${hexToRgba(effectiveAccentColor, 0.5)}` }}>
-                        {time[0]}
-                      </span>
-                      <span style={{ color: "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>
-                        {time.slice(1)}
-                      </span>
-                      {timePeriod && (
-                        <span className="text-[8px] font-semibold tracking-wide text-white/65 ml-0.5 self-center">
-                          {timePeriod}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span style={{ color: "#ffffff" }}>{time}</span>
-                  )}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.div>
-
-          {/* Right side: Battery + Notification badge — fixed animated width so center clock stays centered */}
-          <motion.div
-            className="flex items-center justify-end flex-shrink-0 overflow-hidden gap-1"
-            animate={{
-              width:
-                showBatteryInIdle && hasNotificationBadge ? (isHovering ? 74 : 48) :
-                showBatteryInIdle ? (isHovering ? 48 : 22) :
-                hasNotificationBadge ? 28 :
-                0,
+          {/* Top bar: clock, timer, media & indicators (always 36-40px height) */}
+          <div
+            className={`w-full flex items-center px-4 flex-shrink-0 ${
+              isHovering ? "h-[40px]" : "h-[36px]"
+            }`}
+            style={{
+              fontVariantNumeric: "tabular-nums",
+              fontSize: "18px",
+              fontWeight: 600,
+              letterSpacing: "0.02em",
             }}
-            transition={idleSlotAnimations.transition}
           >
-            <AnimatePresence mode="wait">
-              {showBatteryInIdle && (
-                <BatteryIndicator
-                  key="battery"
-                  battery={battery}
-                  isLow={isBatteryLow}
-                  isCritical={isBatteryCritical}
-                  showPercent={isHovering}
-                />
+            {fileShelf.isDraggingFile ? (
+              <div className="flex items-center justify-center w-full text-[12px] font-semibold text-cyan-300 tracking-wide">
+                Drop → Send to Phone / Shelf
+              </div>
+            ) : isTransparentOsd ? (
+              <div
+                className="flex items-center justify-center gap-3 w-full text-[11px] font-semibold tabular-nums whitespace-nowrap"
+                style={{ textShadow: "0 1px 3px rgba(0, 0, 0, 0.95)" }}
+              >
+                {appSettings.gaming_osd.show_fps && (
+                  <span style={{ color: effectiveAccentColor }}>
+                    {gamingStats?.fps != null ? `${Math.round(gamingStats.fps)} FPS` : "-- FPS"}
+                  </span>
+                )}
+                {appSettings.gaming_osd.show_frametime && gamingStats?.frametime_ms != null && (
+                  <span className="text-zinc-200">{gamingStats.frametime_ms.toFixed(1)}ms</span>
+                )}
+                {appSettings.gaming_osd.show_gpu && (
+                  <span className="text-emerald-300">
+                    GPU {gamingStats?.gpu_usage_pct != null ? `${Math.round(gamingStats.gpu_usage_pct)}%` : "--"}
+                    {appSettings.gaming_osd.show_temps && gamingStats?.gpu_temp_c != null
+                      ? ` ${Math.round(gamingStats.gpu_temp_c)}°`
+                      : ""}
+                  </span>
+                )}
+                {appSettings.gaming_osd.show_cpu && (
+                  <span className="text-sky-300">
+                    CPU {gamingStats ? `${Math.round(gamingStats.cpu_usage_pct)}%` : "--"}
+                    {appSettings.gaming_osd.show_temps && gamingStats?.cpu_temp_c != null
+                      ? ` ${Math.round(gamingStats.cpu_temp_c)}°`
+                      : ""}
+                  </span>
+                )}
+                {appSettings.gaming_osd.show_ram && gamingStats && (
+                  <span className="text-amber-200">
+                    {gamingStats.ram_used_gb.toFixed(1)}G
+                  </span>
+                )}
+              </div>
+            ) : (
+              <>
+            {/* Left side: Media indicator — click waveform to open Music tab directly */}
+            <motion.div
+              className="flex items-center flex-shrink-0 min-w-0 overflow-hidden"
+              animate={{ width: showMediaInIdle ? 32 : 0 }}
+              transition={idleSlotAnimations.transition}
+            >
+              <AnimatePresence mode="wait">
+                {showMediaInIdle && (
+                  <motion.div
+                    key="media"
+                    className="flex items-center flex-shrink-0"
+                    initial={idleSlotAnimations.left.initial}
+                    animate={idleSlotAnimations.left.animate}
+                    exit={idleSlotAnimations.left.exit}
+                    transition={idleSlotAnimations.transition}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Open Media tab"
+                      title={media?.title ? `Now playing: ${media.title}` : "Open Media controls"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveTab("media");
+                        expandPill();
+                        triggerActivity();
+                      }}
+                      className="pointer-events-auto cursor-pointer p-1 -m-1 rounded hover:bg-white/10 transition-colors flex items-center"
+                    >
+                      <MediaIndicator isPlaying={true} />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+
+            {/* Center: Time and timer — layout so position animates when left/right slots appear or disappear */}
+            <motion.div
+              layout
+              className="flex items-center justify-center gap-1.5 flex-1 min-w-0 overflow-hidden"
+              transition={idleSlotAnimations.transition}
+            >
+              <AnimatePresence mode="wait">
+                {hasTimerActive && !hasTimerAlert && (
+                  <motion.div
+                    key="timer"
+                    className="flex items-center justify-center gap-1.5 min-w-0"
+                    initial={idleSlotAnimations.center.initial}
+                    animate={idleSlotAnimations.center.animate}
+                    exit={idleSlotAnimations.center.exit}
+                    transition={idleSlotAnimations.transition}
+                  >
+                    <span
+                      className="tabular-nums flex-shrink-0"
+                      style={{
+                        color: effectiveAccentColor,
+                        textShadow: `0 0 8px ${hexToRgba(effectiveAccentColor, 0.4)}`,
+                      }}
+                    >
+                      {formatTime(timer.remainingSeconds)}
+                    </span>
+                    {isHovering && showMediaInIdle && media?.title && (
+                      <span
+                        className="text-[10px] font-medium text-white/65 truncate max-w-[68px]"
+                        title={media.title}
+                      >
+                        · {media.title}
+                      </span>
+                    )}
+                  </motion.div>
+                )}
+                {hasTimerAlert && (
+                  <motion.span
+                    key="alert"
+                    className="text-red-400"
+                    style={{ textShadow: "0 0 8px rgba(239, 68, 68, 0.5)" }}
+                    initial={idleSlotAnimations.center.initial}
+                    animate={{
+                      ...idleSlotAnimations.center.animate,
+                      // Steady opacity under reduced motion — no perpetual blink.
+                      opacity: reducedMotion ? 1 : [1, 0.5, 1],
+                    }}
+                    exit={idleSlotAnimations.center.exit}
+                    transition={{
+                      ...idleSlotAnimations.transition,
+                      ...(reducedMotion ? {} : { opacity: { duration: 1, repeat: Infinity } }),
+                    }}
+                  >
+                    Done!
+                  </motion.span>
+                )}
+                {!hasTimerActive && !hasTimerAlert && (
+                  <motion.span
+                    key="time"
+                    className="inline-flex items-baseline"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                    initial={idleSlotAnimations.center.initial}
+                    animate={idleSlotAnimations.center.animate}
+                    exit={idleSlotAnimations.center.exit}
+                    transition={idleSlotAnimations.transition}
+                  >
+                    {time.length > 0 ? (
+                      <>
+                        <span style={{ color: effectiveAccentColor, textShadow: `0 0 10px ${hexToRgba(effectiveAccentColor, 0.5)}` }}>
+                          {time[0]}
+                        </span>
+                        <span style={{ color: "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>
+                          {time.slice(1)}
+                        </span>
+                        {timePeriod && (
+                          <span className="text-[8px] font-semibold tracking-wide text-white/65 ml-0.5 self-center">
+                            {timePeriod}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span style={{ color: "#ffffff" }}>{time}</span>
+                    )}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.div>
+
+            {/* Right side: Privacy dots + Battery + Notification badge */}
+            <motion.div
+              className="flex items-center justify-end flex-shrink-0 overflow-hidden gap-1"
+              animate={{
+                width:
+                  (hasPrivacyAlert && !showSplitPill ? 20 : 0) +
+                  (showBatteryInIdle && hasNotificationBadge && !showSplitPill ? (isHovering ? 74 : 48) :
+                  showBatteryInIdle ? (isHovering ? 48 : 22) :
+                  hasNotificationBadge && !showSplitPill ? 28 :
+                  0),
+              }}
+              transition={idleSlotAnimations.transition}
+            >
+              {hasPrivacyAlert && !showSplitPill && (
+                <div className="flex items-center gap-1" title={`${privacy.camera_active ? "Camera" : ""}${privacy.camera_active && privacy.mic_active ? " & " : ""}${privacy.mic_active ? "Mic" : ""} in use`}>
+                  {privacy.camera_active && (
+                    <Camera className="w-3 h-3 text-emerald-400" strokeWidth={2} />
+                  )}
+                  {privacy.mic_active && (
+                    <Mic className="w-3 h-3 text-amber-400" strokeWidth={2} />
+                  )}
+                </div>
               )}
-            </AnimatePresence>
-            <AnimatePresence mode="wait">
-              {hasNotificationBadge && totalNotificationsCount > 0 && (
-                <NotificationIndicator
-                  key="notification-badge"
-                  count={totalNotificationsCount}
-                  appName={
-                    notifications[0]?.appName ||
-                    bifrost.snapshot.phoneNotifications[0]?.appName ||
-                    "Phone"
-                  }
-                  isNew={isNewNotification}
-                  layoutId={undefined}
-                />
-              )}
-            </AnimatePresence>
-          </motion.div>
-            </>
-          )}
+              <AnimatePresence mode="wait">
+                {showBatteryInIdle && (
+                  <BatteryIndicator
+                    key="battery"
+                    battery={battery}
+                    isLow={isBatteryLow}
+                    isCritical={isBatteryCritical}
+                    showPercent={isHovering}
+                  />
+                )}
+              </AnimatePresence>
+              <AnimatePresence mode="wait">
+                {hasNotificationBadge && !showSplitPill && totalNotificationsCount > 0 && (
+                  <NotificationIndicator
+                    key="notification-badge"
+                    count={totalNotificationsCount}
+                    appName={
+                      notifications[0]?.appName ||
+                      bifrost.snapshot.phoneNotifications[0]?.appName ||
+                      "Phone"
+                    }
+                    isNew={isNewNotification}
+                    layoutId={undefined}
+                  />
+                )}
+              </AnimatePresence>
+            </motion.div>
+              </>
+            )}
+          </div>
+
+          {/* Recent 5 apps quick-switch row INSIDE the pill container under the time */}
+          <AnimatePresence>
+            {showRecentAppsDock && !fileShelf.isDraggingFile && (
+              <motion.div
+                key="recent-apps-inside-dock"
+                className="w-full flex items-center justify-center gap-2 px-3 pb-2 pt-0.5 pointer-events-auto"
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+                transition={reducedMotion ? { duration: 0.08 } : springConfig.snappy}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {recentApps.map((app) => {
+                  const isPinned = appSettings.layout.pinned_apps.some(
+                    (p) => p.path.toLowerCase() === app.exePath.toLowerCase()
+                  );
+                  return (
+                    <motion.button
+                      key={app.id}
+                      type="button"
+                      title={`${app.name}${app.title ? ` — ${app.title}` : ""} (Right-click for options)`}
+                      aria-label={`Switch to ${app.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAppMenuState(null);
+                        void focusRecentApp(app);
+                        handleMouseLeave();
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setAppMenuState({ app, x: e.clientX, y: e.clientY });
+                      }}
+                      whileHover={reducedMotion ? undefined : { scale: 1.08 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.94 }}
+                      transition={springConfig.snappy}
+                      className="relative w-8 h-8 rounded-lg bg-white/[0.07] hover:bg-white/[0.16] border border-white/10 hover:border-white/25 flex items-center justify-center transition-colors flex-shrink-0"
+                    >
+                      {app.iconDataUrl ? (
+                        <img
+                          src={app.iconDataUrl}
+                          alt={app.name}
+                          className="w-4 h-4 object-contain pointer-events-none select-none"
+                          draggable={false}
+                        />
+                      ) : (
+                        <AppWindow className="w-4 h-4 text-white/80" strokeWidth={1.75} />
+                      )}
+                      {isPinned && (
+                        <span
+                          className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#09090B]"
+                          style={{ backgroundColor: effectiveAccentColor }}
+                        />
+                      )}
+                    </motion.button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
@@ -1861,6 +2294,10 @@ export function Pill() {
                       timeline={timeline}
                       playbackInfo={playbackInfo}
                       accentColor={effectiveAccentColor}
+                      installedPlayers={installedPlayers}
+                      isScanningPlayers={isScanningPlayers}
+                      onScanPlayers={scanInstalledPlayers}
+                      onLaunchPlayer={launchMediaPlayer}
                       onPlayPause={playPause}
                       onNext={mediaNext}
                       onPrevious={mediaPrevious}
@@ -1949,8 +2386,18 @@ export function Pill() {
                               notifReplyTarget?.deviceId === pn.deviceId &&
                               notifReplyTarget?.key === pn.key;
                             return (
-                              <div
+                              <motion.div
                                 key={`${pn.deviceId}:${pn.key}`}
+                                drag={pn.ongoing ? false : "x"}
+                                dragConstraints={{ left: -120, right: 120 }}
+                                dragElastic={0.25}
+                                dragSnapToOrigin
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onDragEnd={(_, info) => {
+                                  if (!pn.ongoing && (Math.abs(info.offset.x) > 65 || Math.abs(info.velocity.x) > 320)) {
+                                    void bifrost.dismissPhoneNotification(pn.deviceId, pn.key);
+                                  }
+                                }}
                                 className="rounded-lg border bg-[#121216] p-2 flex flex-col gap-1.5"
                                 style={{
                                   borderColor: `color-mix(in srgb, ${effectiveAccentColor} 28%, transparent)`,
@@ -2096,7 +2543,7 @@ export function Pill() {
                                     </button>
                                   </div>
                                 )}
-                              </div>
+                              </motion.div>
                             );
                           })}
                         </div>
@@ -2146,9 +2593,30 @@ export function Pill() {
                       onConfirmSas={bifrost.confirmSas}
                       onUnpair={bifrost.unpair}
                       onRefresh={bifrost.refreshDevices}
+                      onReconnectPeer={bifrost.reconnectPeer}
                       onStartMirror={bifrost.startMirror}
                       onStopMirror={bifrost.stopMirror}
                       onSetRemoteInput={bifrost.setRemoteInput}
+                    />
+                  </motion.div>
+                )}
+
+                {activeTab === "calls" && (
+                  <motion.div
+                    key="calls"
+                    id="panel-calls"
+                    role="tabpanel"
+                    aria-labelledby="tab-calls"
+                    className="w-full h-full min-h-0 flex flex-col overflow-y-auto"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    transition={{ duration: panelTransitionDuration }}
+                  >
+                    <CallsModule
+                      activePeerId={activeLinkedPeerId}
+                      activeCall={bifrost.snapshot.activeCall}
+                      accentColor={effectiveAccentColor}
                     />
                   </motion.div>
                 )}
@@ -2201,6 +2669,8 @@ export function Pill() {
                       peers={bifrost.snapshot.peers}
                       latestTransfer={bifrost.latestTransfer}
                       isDraggingFile={fileShelf.isDraggingFile}
+                      recentDroppedPaths={fileShelf.lastDroppedPaths}
+                      onDismissRecentDrop={fileShelf.clearLastDroppedPaths}
                       error={fileShelf.error ?? bifrost.error}
                       onSendToPhone={bifrost.sendFiles}
                       onRemoveItem={fileShelf.removeItem}
@@ -2255,6 +2725,24 @@ export function Pill() {
                           "time format toggle"
                         )
                       }
+                      userName={appSettings.behavior.user_name}
+                      onUserNameChange={(name) =>
+                        fireAndForget(
+                          updateSettings({ behavior: { user_name: name } }),
+                          "user name update"
+                        )
+                      }
+                      toggleShortcut={appSettings.behavior.toggle_shortcut}
+                      onToggleShortcutChange={(shortcut) =>
+                        fireAndForget(
+                          (async () => {
+                            await tauriInvoke("update_toggle_shortcut", { shortcut });
+                            await updateSettings({ behavior: { toggle_shortcut: shortcut } });
+                          })(),
+                          "toggle shortcut update"
+                        )
+                      }
+                      updater={updater}
                       layoutSettings={appSettings.layout}
                       onLayoutChange={(layoutPatch) => fireAndForget(updateSettings({ layout: layoutPatch }), "layout change")}
                       onTuckIsland={tuckForFiveSeconds}
@@ -2315,6 +2803,84 @@ export function Pill() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {appMenuState && (
+        <div
+          className="fixed inset-0 z-[130]"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAppMenuState(null);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setAppMenuState(null);
+          }}
+        >
+          <div
+            className="absolute min-w-[148px] rounded-md border border-white/15 bg-[#0D0E12]/95 backdrop-blur-md p-1 shadow-xl flex flex-col gap-0.5"
+            style={{ left: Math.max(8, appMenuState.x - 40), top: appMenuState.y + 4 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(() => {
+              const targetApp = appMenuState.app;
+              const isPinned = appSettings.layout.pinned_apps.some(
+                (p) => p.path.toLowerCase() === targetApp.exePath.toLowerCase()
+              );
+              return (
+                <>
+                  <button
+                    type="button"
+                    className="w-full text-left text-[11px] text-white/90 px-2 py-1.5 rounded hover:bg-white/10 flex items-center gap-1.5"
+                    onClick={() => {
+                      const nextPinned = isPinned
+                        ? appSettings.layout.pinned_apps.filter(
+                            (p) => p.path.toLowerCase() !== targetApp.exePath.toLowerCase()
+                          )
+                        : [
+                            ...appSettings.layout.pinned_apps,
+                            {
+                              name: targetApp.name,
+                              path: targetApp.exePath,
+                              icon_data_url: targetApp.iconDataUrl ?? null,
+                            },
+                          ];
+                      fireAndForget(
+                        updateSettings({ layout: { pinned_apps: nextPinned } }).then(() =>
+                          refreshRecentApps()
+                        ),
+                        "pin app toggle"
+                      );
+                      setAppMenuState(null);
+                    }}
+                  >
+                    <Pin className="w-3 h-3" strokeWidth={1.75} />
+                    <span>{isPinned ? "Unpin from Bifrost" : "Pin to Bifrost"}</span>
+                  </button>
+                  {targetApp.hwnd > 0 && (
+                    <button
+                      type="button"
+                      className="w-full text-left text-[11px] text-rose-300 px-2 py-1.5 rounded hover:bg-rose-500/15 flex items-center gap-1.5"
+                      onClick={() => {
+                        fireAndForget(
+                          tauriInvoke("close_recent_app", { hwnd: targetApp.hwnd }).then(() =>
+                            refreshRecentApps()
+                          ),
+                          "close recent app"
+                        );
+                        setAppMenuState(null);
+                      }}
+                    >
+                      <X className="w-3 h-3" strokeWidth={1.75} />
+                      <span>Close window</span>
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {contextMenu.isOpen && (
         <div

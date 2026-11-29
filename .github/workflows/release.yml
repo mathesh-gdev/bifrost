@@ -39,14 +39,143 @@ jobs:
 
       - name: Build Windows Installers
         working-directory: desktop
-        run: npm run tauri -- build
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            Write-Warning "TAURI_SIGNING_PRIVATE_KEY secret is not set; building without Tauri updater signatures."
+            $noUpdaterConfig = Join-Path $env:RUNNER_TEMP "tauri-no-updater.json"
+            '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Path $noUpdaterConfig -Encoding utf8
+            npm run tauri -- build --ci --config $noUpdaterConfig
+          } else {
+            npm run tauri -- build --ci
+          }
 
-      - name: Stage Windows Artifacts
+      - name: Optional Windows Authenticode Signing
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PFX)) {
+            Write-Host "WINDOWS_CERT_PFX secret is not set; skipping Windows Authenticode signing."
+            exit 0
+          }
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) {
+            throw "signtool.exe was not found on the Windows runner."
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "bifrost-authenticode.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+            $targets = @()
+            $targets += Get-ChildItem -Path "target/release/bundle/nsis/*-setup.exe" -ErrorAction SilentlyContinue
+            $targets += Get-ChildItem -Path "target/release/bundle/msi/*.msi" -ErrorAction SilentlyContinue
+            foreach ($file in $targets) {
+              $signArgs = @("sign", "/f", $pfxPath)
+              if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PASSWORD)) {
+                $signArgs += @("/p", $env:WINDOWS_CERT_PASSWORD)
+              }
+              $signArgs += @("/fd", "SHA256", "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $file.FullName)
+              & $signtool @signArgs
+              if ($LASTEXITCODE -ne 0) {
+                throw "signtool failed for $($file.FullName) with exit code $LASTEXITCODE"
+              }
+            }
+            if (-not [string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+              $tag = "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}"
+              $version = $tag.TrimStart('v')
+              Push-Location desktop
+              try {
+                foreach ($file in $targets) {
+                  $sigFile = "$($file.FullName).sig"
+                  if (Test-Path $sigFile) {
+                    npm run tauri -- signer sign --app-version $version $file.FullName
+                    if ($LASTEXITCODE -ne 0) {
+                      throw "tauri signer sign failed for $($file.FullName) with exit code $LASTEXITCODE"
+                    }
+                  }
+                }
+              } finally {
+                Pop-Location
+              }
+            }
+          } finally {
+            if (Test-Path $pfxPath) {
+              Remove-Item -Force $pfxPath
+            }
+          }
+
+      # Optional MSIX packaging hook for Microsoft Store readiness:
+      # When distributing via Microsoft Store, add a Windows Application Packaging / MSIX step
+      # here using MakeAppx.exe against target/release/bifrost-desktop.exe + desktop/src-tauri/icons,
+      # and sign the resulting .msixbundle with WINDOWS_CERT_PFX or Partner Center submission.
+
+      - name: Stage Windows Artifacts & Updater Manifest
         shell: pwsh
         run: |
+          $tag = "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}"
+          $version = $tag.TrimStart('v')
           New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
-          Copy-Item target/release/bundle/nsis/*-setup.exe release-artifacts/
-          Copy-Item target/release/bundle/msi/*.msi release-artifacts/
+
+          $nsisExes = Get-ChildItem -Path "target/release/bundle/nsis/*-setup.exe" -ErrorAction SilentlyContinue
+          foreach ($exe in $nsisExes) {
+            Copy-Item $exe.FullName release-artifacts/
+          }
+          if ($nsisExes.Count -gt 0) {
+            Copy-Item $nsisExes[0].FullName "release-artifacts/Bifrost-setup.exe"
+          }
+
+          $msiFiles = Get-ChildItem -Path "target/release/bundle/msi/*.msi" -ErrorAction SilentlyContinue
+          foreach ($msi in $msiFiles) {
+            Copy-Item $msi.FullName release-artifacts/
+          }
+          if ($msiFiles.Count -gt 0) {
+            Copy-Item $msiFiles[0].FullName "release-artifacts/Bifrost-installer.msi"
+          }
+
+          Get-ChildItem -Path "target/release/bundle/nsis/*.sig", "target/release/bundle/msi/*.sig" -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName release-artifacts/ }
+
+          $primaryExe = $nsisExes | Select-Object -First 1
+          $primarySig = if ($primaryExe) { Get-Item "$($primaryExe.FullName).sig" -ErrorAction SilentlyContinue } else { $null }
+          if ($primaryExe -and $primarySig) {
+            $sigContent = (Get-Content -Raw -Path $primarySig.FullName).Trim()
+            $downloadBase = "https://github.com/${{ github.repository }}/releases/download/$tag"
+            $exeUrl = "$downloadBase/$($primaryExe.Name)"
+            $platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sigContent
+                url = $exeUrl
+              }
+              "windows-x86_64-nsis" = [ordered]@{
+                signature = $sigContent
+                url = $exeUrl
+              }
+            }
+            $primaryMsi = $msiFiles | Select-Object -First 1
+            $primaryMsiSig = if ($primaryMsi) { Get-Item "$($primaryMsi.FullName).sig" -ErrorAction SilentlyContinue } else { $null }
+            if ($primaryMsi -and $primaryMsiSig) {
+              $platforms["windows-x86_64-msi"] = [ordered]@{
+                signature = (Get-Content -Raw -Path $primaryMsiSig.FullName).Trim()
+                url = "$downloadBase/$($primaryMsi.Name)"
+              }
+            }
+            $manifest = [ordered]@{
+              version = $version
+              notes = "Bifrost $tag release"
+              pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = $platforms
+            }
+            $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path "release-artifacts/latest.json" -Encoding utf8
+          } else {
+            Write-Host "No .sig updater artifact found; skipping latest.json generation."
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -125,6 +254,7 @@ jobs:
           fi
           mkdir -p release-artifacts
           cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/Bifrost-${VERSION}-android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/Bifrost-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:

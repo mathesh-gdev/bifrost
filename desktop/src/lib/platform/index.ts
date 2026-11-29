@@ -65,6 +65,7 @@ export const platformApi = {
       album?: string;
       is_playing: boolean;
       app_name?: string;
+      album_art_data_url?: string | null;
     } | null>("get_media_session");
   },
   async getMediaTimeline() {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { platformApi } from "../lib/platform";
+import { tauriInvoke, isTauriAvailable } from "../lib/tauri";
 import { useAdaptivePolling } from "./useAdaptivePolling";
 import { useGracefulDegradation } from "./useGracefulDegradation";
 
@@ -13,6 +14,7 @@ export interface MediaInfo {
   album?: string;
   isPlaying: boolean;
   appName?: string;
+  albumArtDataUrl?: string;
 }
 
 export interface MediaTimeline {
@@ -26,11 +28,20 @@ export interface MediaPlaybackInfo {
   isShuffle: boolean;
 }
 
+export interface InstalledMediaPlayer {
+  id: string;
+  name: string;
+  exePath: string;
+  iconDataUrl: string | null;
+}
+
 interface UseMediaSessionReturn {
   media: MediaInfo | null;
   recentSources: string[];
   timeline: MediaTimeline | null;
   playbackInfo: MediaPlaybackInfo | null;
+  installedPlayers: InstalledMediaPlayer[];
+  isScanningPlayers: boolean;
   isLoading: boolean;
   error: string | null;
   playPause: () => Promise<void>;
@@ -40,6 +51,8 @@ interface UseMediaSessionReturn {
   toggleShuffle: () => Promise<void>;
   seekTo: (positionMs: number) => Promise<void>;
   pauseOtherSessions: () => Promise<void>;
+  scanInstalledPlayers: () => Promise<void>;
+  launchMediaPlayer: (exePath: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -55,11 +68,14 @@ export function useMediaSession(
   const [recentSources, setRecentSources] = useState<string[]>([]);
   const [timeline, setTimeline] = useState<MediaTimeline | null>(null);
   const [playbackInfo, setPlaybackInfo] = useState<MediaPlaybackInfo | null>(null);
+  const [installedPlayers, setInstalledPlayers] = useState<InstalledMediaPlayer[]>([]);
+  const [isScanningPlayers, setIsScanningPlayers] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isPendingRef = useRef(false);
+  const isScanningRef = useRef(false);
   const isMountedRef = useRef(true);
   // Tracks setTimeout handles for the "fetch shortly after a media action" refreshes.
   // We need to clear these on unmount so they don't fire a setState after the component is gone.
@@ -106,6 +122,7 @@ export function useMediaSession(
             album: result.album || undefined,
             isPlaying: result.is_playing || false,
             appName: result.app_name || undefined,
+            albumArtDataUrl: result.album_art_data_url || undefined,
           }
         : null;
 
@@ -262,6 +279,37 @@ export function useMediaSession(
     triggerActivity(); // Mark user as active
   }, [clearError, handleError, triggerActivity]);
 
+  const scanInstalledPlayers = useCallback(async () => {
+    if (!isTauriAvailable() || isScanningRef.current) return;
+    isScanningRef.current = true;
+    setIsScanningPlayers(true);
+    try {
+      const found = await tauriInvoke<InstalledMediaPlayer[]>("scan_installed_media_players");
+      if (isMountedRef.current && Array.isArray(found)) {
+        setInstalledPlayers(found);
+      }
+    } catch (e) {
+      handleError("media_players_scan", e instanceof Error ? e : "Failed to scan media players");
+    } finally {
+      isScanningRef.current = false;
+      if (isMountedRef.current) {
+        setIsScanningPlayers(false);
+      }
+    }
+  }, [handleError]);
+
+  const launchMediaPlayer = useCallback(async (exePath: string) => {
+    if (!isTauriAvailable() || !exePath.trim()) return;
+    try {
+      await tauriInvoke("launch_media_player", { exePath });
+      clearError("media_players_launch");
+      scheduleActionRefetch(1200);
+    } catch (e) {
+      handleError("media_players_launch", e instanceof Error ? e : "Failed to open media player");
+    }
+    triggerActivity();
+  }, [clearError, handleError, scheduleActionRefetch, triggerActivity]);
+
   // Start polling when mounted
   useEffect(() => {
     // Re-arm on every effect setup so a previous cleanup doesn't keep the hook dead.
@@ -314,6 +362,8 @@ export function useMediaSession(
     recentSources,
     timeline,
     playbackInfo,
+    installedPlayers,
+    isScanningPlayers,
     isLoading,
     error,
     playPause,
@@ -323,6 +373,8 @@ export function useMediaSession(
     toggleShuffle,
     seekTo,
     pauseOtherSessions,
+    scanInstalledPlayers,
+    launchMediaPlayer,
     refresh,
   };
 }

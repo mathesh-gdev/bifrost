@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.bifrost.android.mirror
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.PowerManager
@@ -42,7 +43,8 @@ object StreamPower {
     private fun apply(context: Context) {
         val streaming = wants.isNotEmpty()
         app.bifrost.android.banking.AssistOnDemand.streaming(context, streaming)
-        val off = wants.values.any { it.screenOff }
+        val isLocked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val off = !isLocked && wants.values.any { it.screenOff }
         val awake = off || wants.values.any { it.stayAwake }
         val power = context.getSystemService(PowerManager::class.java)
         val wifiManager = context.getSystemService(WifiManager::class.java)

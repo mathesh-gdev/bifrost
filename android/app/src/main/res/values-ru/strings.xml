@@ -1577,4 +1577,6 @@
     <string name="settings_own_name">Имя этого телефона</string>
     <string name="settings_own_name_change">Изменить</string>
     <string name="settings_own_name_hint">Как этот телефон отображается на ваших ПК. Оставьте пустым, чтобы использовать %1$s.</string>
+    <string name="action_send">Отправить</string>
+    <string name="send_confirm_title">Отправить на «%1$s»?</string>
 </resources>

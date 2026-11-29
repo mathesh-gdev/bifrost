@@ -1,4 +1,4 @@
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 #[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem};
 #[cfg(desktop)]
@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 mod bifrost_link;
+mod gaming_osd;
 mod platform;
 mod sync;
 mod win_calls_media;
@@ -92,6 +93,8 @@ pub struct MediaInfo {
     pub album: Option<String>,
     pub is_playing: bool,
     pub app_name: Option<String>,
+    #[serde(default)]
+    pub album_art_data_url: Option<String>,
 }
 
 // =============================================================================
@@ -189,6 +192,10 @@ pub struct BehaviorSettingsData {
     pub show_in_fullscreen: bool,
     #[serde(default = "default_time_format")]
     pub time_format: String,
+    #[serde(default)]
+    pub user_name: String,
+    #[serde(default = "default_toggle_shortcut")]
+    pub toggle_shortcut: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -210,6 +217,8 @@ pub struct LayoutVisibleTabsData {
     #[serde(default = "default_true")]
     pub link: bool,
     #[serde(default = "default_true")]
+    pub calls: bool,
+    #[serde(default = "default_true")]
     pub clipboard: bool,
     #[serde(default = "default_true")]
     pub shelf: bool,
@@ -230,6 +239,14 @@ pub struct LayoutIdleIndicatorsData {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PinnedApp {
+    pub name: String,
+    pub path: String,
+    #[serde(default)]
+    pub icon_data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutSettingsData {
     #[serde(default)]
     pub visible_tabs: LayoutVisibleTabsData,
@@ -241,6 +258,26 @@ pub struct LayoutSettingsData {
     pub position_x_ratio: f64,
     #[serde(default)]
     pub monitor_name: Option<String>,
+    #[serde(default)]
+    pub pinned_apps: Vec<PinnedApp>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GamingOsdSettingsData {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_true")]
+    pub show_fps: bool,
+    #[serde(default = "default_true")]
+    pub show_frametime: bool,
+    #[serde(default = "default_true")]
+    pub show_cpu: bool,
+    #[serde(default = "default_true")]
+    pub show_gpu: bool,
+    #[serde(default = "default_true")]
+    pub show_ram: bool,
+    #[serde(default = "default_true")]
+    pub show_temps: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -255,6 +292,8 @@ pub struct AppSettings {
     pub timer: TimerSettingsData,
     #[serde(default)]
     pub layout: LayoutSettingsData,
+    #[serde(default)]
+    pub gaming_osd: GamingOsdSettingsData,
 }
 
 fn default_mode() -> String { "island".to_string() }
@@ -264,6 +303,7 @@ fn default_animation_speed() -> f64 { 1.0 }
 fn default_reduced_motion() -> String { "system".to_string() }
 fn default_custom_minutes() -> u32 { 25 }
 fn default_time_format() -> String { "24h".to_string() }
+fn default_toggle_shortcut() -> String { "Alt+B".to_string() }
 fn default_true() -> bool { true }
 fn default_position_anchor() -> String { "center".to_string() }
 fn default_position_x_ratio() -> f64 { 0.5 }
@@ -280,7 +320,14 @@ impl Default for MotionSettingsData {
 }
 impl Default for BehaviorSettingsData {
     fn default() -> Self {
-        Self { launch_at_startup: false, pause_other_sessions: false, show_in_fullscreen: false, time_format: default_time_format() }
+        Self {
+            launch_at_startup: false,
+            pause_other_sessions: false,
+            show_in_fullscreen: false,
+            time_format: default_time_format(),
+            user_name: String::new(),
+            toggle_shortcut: default_toggle_shortcut(),
+        }
     }
 }
 impl Default for TimerSettingsData {
@@ -295,6 +342,7 @@ impl Default for LayoutVisibleTabsData {
             media: true,
             notifications: true,
             link: true,
+            calls: true,
             clipboard: true,
             shelf: true,
             settings: true,
@@ -315,6 +363,20 @@ impl Default for LayoutSettingsData {
             position_anchor: default_position_anchor(),
             position_x_ratio: default_position_x_ratio(),
             monitor_name: None,
+            pinned_apps: Vec::new(),
+        }
+    }
+}
+impl Default for GamingOsdSettingsData {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            show_fps: true,
+            show_frametime: true,
+            show_cpu: true,
+            show_gpu: true,
+            show_ram: true,
+            show_temps: true,
         }
     }
 }
@@ -326,6 +388,7 @@ impl Default for AppSettings {
             behavior: BehaviorSettingsData::default(),
             timer: TimerSettingsData::default(),
             layout: LayoutSettingsData::default(),
+            gaming_osd: GamingOsdSettingsData::default(),
         }
     }
 }
@@ -343,7 +406,10 @@ fn load_settings() -> Result<AppSettings, String> {
     }
     let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     match serde_json::from_str::<AppSettings>(&content) {
-        Ok(settings) => Ok(settings),
+        Ok(mut settings) => {
+            settings.layout.visible_tabs.settings = true;
+            Ok(settings)
+        }
         Err(e) => {
             // Preserve the corrupt file for diagnostics instead of silently
             // resetting on top of it; degrade to defaults so the UI still loads.
@@ -358,13 +424,12 @@ fn load_settings() -> Result<AppSettings, String> {
     }
 }
 
-#[tauri::command]
-fn save_settings(settings: AppSettings) -> Result<(), String> {
+fn write_settings_atomic(settings: &AppSettings) -> Result<(), String> {
     let path = settings_path();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     // Write-then-rename so a crash mid-write can never truncate settings.json
     // (fs::rename replaces the destination atomically, incl. on Windows).
     let tmp = path.with_extension("json.tmp");
@@ -374,6 +439,27 @@ fn save_settings(settings: AppSettings) -> Result<(), String> {
         return Err(e.to_string());
     }
     Ok(())
+}
+
+#[tauri::command]
+fn save_settings(app: tauri::AppHandle, mut settings: AppSettings) -> Result<(), String> {
+    settings.layout.visible_tabs.settings = true;
+    write_settings_atomic(&settings)?;
+    let _ = app.emit("settings-changed", &settings);
+    Ok(())
+}
+
+#[tauri::command]
+fn update_appearance_settings(
+    app: tauri::AppHandle,
+    appearance: AppearanceSettingsData,
+) -> Result<AppSettings, String> {
+    let mut settings = load_settings().unwrap_or_default();
+    settings.appearance = appearance;
+    settings.layout.visible_tabs.settings = true;
+    write_settings_atomic(&settings)?;
+    let _ = app.emit("settings-changed", &settings);
+    Ok(settings)
 }
 
 // =============================================================================
@@ -1117,6 +1203,256 @@ fn extract_shell_app_metadata(exe_path: &str) -> (String, Option<String>) {
 }
 
 #[cfg(target_os = "windows")]
+fn extract_exe_icon_data_url(exe_path: &str) -> Option<String> {
+    extract_shell_app_metadata(exe_path).1
+}
+
+#[cfg(not(target_os = "windows"))]
+fn extract_exe_icon_data_url(_exe_path: &str) -> Option<String> {
+    None
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledMediaPlayer {
+    pub id: String,
+    pub name: String,
+    pub exe_path: String,
+    pub icon_data_url: Option<String>,
+}
+
+#[cfg(target_os = "windows")]
+fn find_exe_recursive(dir: &std::path::Path, target_exe: &str, depth: usize) -> Option<std::path::PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() {
+            if path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.eq_ignore_ascii_case(target_exe))
+                .unwrap_or(false)
+            {
+                return Some(path);
+            }
+        } else if depth > 0 && path.is_dir() {
+            if let Some(found) = find_exe_recursive(&path, target_exe, depth - 1) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command(async)]
+fn scan_installed_media_players() -> Result<Vec<InstalledMediaPlayer>, String> {
+    use std::collections::HashSet;
+    use std::path::PathBuf;
+
+    struct KnownPlayer {
+        id: &'static str,
+        name: &'static str,
+        exe_names: &'static [&'static str],
+        relative_paths: &'static [&'static str],
+    }
+
+    const KNOWN_PLAYERS: &[KnownPlayer] = &[
+        KnownPlayer {
+            id: "spotify",
+            name: "Spotify",
+            exe_names: &["Spotify.exe"],
+            relative_paths: &[
+                "Spotify\\Spotify.exe",
+                "Programs\\Spotify\\Spotify.exe",
+                "Microsoft\\WindowsApps\\Spotify.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "vlc",
+            name: "VLC media player",
+            exe_names: &["vlc.exe"],
+            relative_paths: &[
+                "VideoLAN\\VLC\\vlc.exe",
+                "Programs\\VideoLAN\\VLC\\vlc.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "foobar2000",
+            name: "foobar2000",
+            exe_names: &["foobar2000.exe"],
+            relative_paths: &[
+                "foobar2000\\foobar2000.exe",
+                "Programs\\foobar2000\\foobar2000.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "aimp",
+            name: "AIMP",
+            exe_names: &["AIMP.exe"],
+            relative_paths: &[
+                "AIMP\\AIMP.exe",
+                "Programs\\AIMP\\AIMP.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "musicbee",
+            name: "MusicBee",
+            exe_names: &["MusicBee.exe"],
+            relative_paths: &[
+                "MusicBee\\MusicBee.exe",
+                "Programs\\MusicBee\\MusicBee.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "potplayer",
+            name: "PotPlayer",
+            exe_names: &["PotPlayerMini64.exe", "PotPlayerMini.exe"],
+            relative_paths: &[
+                "DAUM\\PotPlayer\\PotPlayerMini64.exe",
+                "DAUM\\PotPlayer\\PotPlayerMini.exe",
+                "Programs\\DAUM\\PotPlayer\\PotPlayerMini64.exe",
+            ],
+        },
+        KnownPlayer {
+            id: "wmplayer",
+            name: "Windows Media Player",
+            exe_names: &["wmplayer.exe"],
+            relative_paths: &[
+                "Windows Media Player\\wmplayer.exe",
+            ],
+        },
+    ];
+
+    let roots: Vec<PathBuf> = [
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "LOCALAPPDATA",
+        "APPDATA",
+    ]
+    .iter()
+    .filter_map(|key| std::env::var_os(key))
+    .map(PathBuf::from)
+    .filter(|p| p.is_dir())
+    .collect();
+
+    let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|v| std::env::split_paths(&v).filter(|p| p.is_dir()).collect())
+        .unwrap_or_default();
+
+    let mut seen_ids = HashSet::new();
+    let mut seen_paths = HashSet::new();
+    let mut players = Vec::new();
+
+    for player in KNOWN_PLAYERS {
+        let mut found_path: Option<PathBuf> = None;
+
+        'search: for root in &roots {
+            for rel in player.relative_paths {
+                let candidate = root.join(rel);
+                if candidate.is_file() {
+                    found_path = Some(candidate);
+                    break 'search;
+                }
+            }
+        }
+
+        if found_path.is_none() {
+            'path_search: for dir in &path_dirs {
+                for exe in player.exe_names {
+                    let candidate = dir.join(exe);
+                    if candidate.is_file() {
+                        found_path = Some(candidate);
+                        break 'path_search;
+                    }
+                }
+            }
+        }
+
+        if found_path.is_none() {
+            'shallow: for root in &roots {
+                let scan_root = if root
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.eq_ignore_ascii_case("Local"))
+                    .unwrap_or(false)
+                {
+                    let programs = root.join("Programs");
+                    if programs.is_dir() { programs } else { root.clone() }
+                } else {
+                    root.clone()
+                };
+                for exe in player.exe_names {
+                    if let Some(found) = find_exe_recursive(&scan_root, exe, 1) {
+                        found_path = Some(found);
+                        break 'shallow;
+                    }
+                }
+            }
+        }
+
+        if let Some(path) = found_path {
+            let exe_str = path.to_string_lossy().into_owned();
+            let norm_path = exe_str.to_ascii_lowercase();
+            if seen_ids.insert(player.id.to_string()) && seen_paths.insert(norm_path) {
+                let icon_data_url = extract_exe_icon_data_url(&exe_str);
+                players.push(InstalledMediaPlayer {
+                    id: player.id.to_string(),
+                    name: player.name.to_string(),
+                    exe_path: exe_str,
+                    icon_data_url,
+                });
+            }
+        }
+    }
+
+    Ok(players)
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command(async)]
+fn scan_installed_media_players() -> Result<Vec<InstalledMediaPlayer>, String> {
+    Ok(Vec::new())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command(async)]
+fn launch_media_player(exe_path: String) -> Result<(), String> {
+    let trimmed = exe_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err("Invalid executable path".to_string());
+    }
+    let path = std::path::Path::new(trimmed);
+    let is_exe = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("exe"))
+        .unwrap_or(false);
+    if !is_exe || !path.is_absolute() || !path.is_file() {
+        return Err("Media player executable not found".to_string());
+    }
+    std::process::Command::new(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Failed to launch media player: {e}"))
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command(async)]
+fn launch_media_player(_exe_path: String) -> Result<(), String> {
+    Err("Launching media players is only supported on Windows".to_string())
+}
+
+#[tauri::command]
+fn get_system_user_name() -> String {
+    std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+#[cfg(target_os = "windows")]
 fn query_pid_exe_path(pid: u32) -> Option<String> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
@@ -1332,10 +1668,84 @@ fn spawn_recent_apps_tracker() {}
 
 #[tauri::command(async)]
 fn get_recent_apps() -> Vec<RecentAppInfo> {
-    RECENT_APPS
+    let mut apps = RECENT_APPS
         .lock()
         .map(|list| list.clone())
-        .unwrap_or_default()
+        .unwrap_or_default();
+
+    let pinned = load_settings()
+        .map(|s| s.layout.pinned_apps)
+        .unwrap_or_default();
+
+    for pin in pinned {
+        if pin.path.trim().is_empty() {
+            continue;
+        }
+        let already_present = apps
+            .iter()
+            .any(|a| a.exe_path.eq_ignore_ascii_case(&pin.path));
+        if !already_present {
+            apps.push(RecentAppInfo {
+                id: format!("pinned:{}", pin.path.to_ascii_lowercase()),
+                name: pin.name,
+                title: "Pinned shortcut".to_string(),
+                exe_path: pin.path,
+                hwnd: 0,
+                icon_data_url: pin.icon_data_url,
+            });
+        }
+    }
+
+    apps
+}
+
+#[cfg(desktop)]
+#[tauri::command(async)]
+fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    let url = tauri::WebviewUrl::App("index.html?window=settings".into());
+    let win = tauri::WebviewWindowBuilder::new(&app, "settings", url)
+        .title("Bifrost Settings")
+        .inner_size(940.0, 660.0)
+        .min_inner_size(740.0, 520.0)
+        .resizable(true)
+        .decorations(true)
+        .transparent(false)
+        .center()
+        .build()
+        .map_err(|e| format!("Failed to open settings window: {e}"))?;
+    let _ = win.show();
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[cfg(not(desktop))]
+#[tauri::command(async)]
+fn open_settings_window(_app: tauri::AppHandle) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command(async)]
+fn close_recent_app(hwnd: isize) -> Result<bool, String> {
+    let closed = platform::windows::close_window_by_hwnd(hwnd)?;
+    if closed {
+        if let Ok(mut list) = RECENT_APPS.lock() {
+            list.retain(|item| item.hwnd as isize != hwnd);
+        }
+    }
+    Ok(closed)
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command(async)]
+fn close_recent_app(_hwnd: isize) -> Result<bool, String> {
+    Ok(false)
 }
 
 #[cfg(target_os = "windows")]
@@ -1466,6 +1876,149 @@ fn get_system_stats() -> SystemStats {
         mem_used_mb: used / 1024 / 1024,
         mem_total_mb: total / 1024 / 1024,
         mem_percent,
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PrivacyStatus {
+    pub camera_active: bool,
+    pub camera_app: Option<String>,
+    pub mic_active: bool,
+    pub mic_app: Option<String>,
+}
+
+#[cfg(target_os = "windows")]
+fn extract_consent_app_name(subkey_name: &str, is_non_packaged: bool) -> String {
+    if is_non_packaged {
+        let normalized = subkey_name.replace('#', "\\");
+        let file = normalized
+            .rsplit('\\')
+            .next()
+            .unwrap_or(&normalized);
+        file.trim_end_matches(".exe")
+            .trim_end_matches(".EXE")
+            .to_string()
+    } else {
+        let base = subkey_name.split('_').next().unwrap_or(subkey_name);
+        base.rsplit('.').next().unwrap_or(base).to_string()
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn query_reg_qword(hkey: windows::Win32::System::Registry::HKEY, value_name: &str) -> Option<u64> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{RegQueryValueExW, REG_QWORD, REG_VALUE_TYPE};
+
+    let wide: Vec<u16> = value_name.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut reg_type = REG_VALUE_TYPE::default();
+    let mut data: u64 = 0;
+    let mut size: u32 = std::mem::size_of::<u64>() as u32;
+    let status = unsafe {
+        RegQueryValueExW(
+            hkey,
+            PCWSTR(wide.as_ptr()),
+            None,
+            Some(&mut reg_type),
+            Some(&mut data as *mut u64 as *mut u8),
+            Some(&mut size),
+        )
+    };
+    if status.is_ok() && reg_type == REG_QWORD && size == 8 {
+        Some(data)
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn check_consent_store_active(subpath: &str) -> (bool, Option<String>) {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+
+    fn scan_key(parent: HKEY, is_non_packaged: bool) -> Option<String> {
+        let mut idx: u32 = 0;
+        let mut name_buf = [0u16; 512];
+        loop {
+            let mut name_len: u32 = name_buf.len() as u32;
+            let status = unsafe {
+                RegEnumKeyExW(
+                    parent,
+                    idx,
+                    Some(PWSTR(name_buf.as_mut_ptr())),
+                    &mut name_len,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            };
+            if status.is_err() {
+                break;
+            }
+            idx += 1;
+
+            let subkey_name = String::from_utf16_lossy(&name_buf[..name_len as usize]);
+            let wide_sub: Vec<u16> = subkey_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let mut child = HKEY::default();
+            if unsafe { RegOpenKeyExW(parent, PCWSTR(wide_sub.as_ptr()), Some(0), KEY_READ, &mut child) }.is_ok() {
+                if !is_non_packaged && subkey_name.eq_ignore_ascii_case("NonPackaged") {
+                    let found = scan_key(child, true);
+                    let _ = unsafe { RegCloseKey(child) };
+                    if found.is_some() {
+                        return found;
+                    }
+                    continue;
+                }
+
+                let start = query_reg_qword(child, "LastUsedTimeStart").unwrap_or(0);
+                let stop = query_reg_qword(child, "LastUsedTimeStop");
+                let _ = unsafe { RegCloseKey(child) };
+
+                if start > 0 && stop == Some(0) {
+                    return Some(extract_consent_app_name(&subkey_name, is_non_packaged));
+                }
+            }
+        }
+        None
+    }
+
+    let wide_path: Vec<u16> = subpath.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut root = HKEY::default();
+    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(wide_path.as_ptr()), Some(0), KEY_READ, &mut root) }.is_err() {
+        return (false, None);
+    }
+    let active_app = scan_key(root, false);
+    let _ = unsafe { RegCloseKey(root) };
+    (active_app.is_some(), active_app)
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command(async)]
+fn get_privacy_status() -> PrivacyStatus {
+    let (camera_active, camera_app) = check_consent_store_active(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam",
+    );
+    let (mic_active, mic_app) = check_consent_store_active(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
+    );
+    PrivacyStatus {
+        camera_active,
+        camera_app,
+        mic_active,
+        mic_app,
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command(async)]
+fn get_privacy_status() -> PrivacyStatus {
+    PrivacyStatus {
+        camera_active: false,
+        camera_app: None,
+        mic_active: false,
+        mic_app: None,
     }
 }
 
@@ -1868,23 +2421,21 @@ fn get_media_session() -> Result<Option<MediaInfo>, String> {
         .ok()
         .filter(|s| !s.is_empty());
     
-    // Get app name
-    let app_name = session.SourceAppUserModelId()
-        .map(|s: HSTRING| {
-            let s = s.to_string();
-            // Extract app name from the model ID
-            s.split('\\').last()
-                .map(|n| n.trim_end_matches(".exe").to_string())
-                .unwrap_or(s)
-        })
-        .ok();
-    
+    let album_art_data_url = win_calls_media::read_smtc_thumbnail_data_url(&properties, &title, &artist);
+
+    // Get app name (with expanded web player detection for browsers)
+    let app_name = session
+        .SourceAppUserModelId()
+        .ok()
+        .and_then(|s: HSTRING| win_calls_media::resolve_smtc_app_name(&s.to_string(), &title, &artist));
+
     Ok(Some(MediaInfo {
         title,
         artist,
         album,
         is_playing,
         app_name,
+        album_art_data_url,
     }))
 }
 
@@ -3265,9 +3816,46 @@ fn parse_workflow_action_id(id: &str) -> Option<workflows::WorkflowActionId> {
     }
 }
 
-fn register_global_shortcuts(_app: &tauri::AppHandle) {
+#[cfg(desktop)]
+fn apply_toggle_shortcut(app: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+    let manager = app.global_shortcut();
+    let _ = manager.unregister_all();
+
+    let trimmed = shortcut.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("off") {
+        return Ok(());
+    }
+
+    manager
+        .register(trimmed)
+        .map_err(|e| format!("Failed to register shortcut '{}': {}", trimmed, e))
+}
+
+#[cfg(desktop)]
+fn register_global_shortcuts(app: &tauri::AppHandle) {
     // Call answer/decline hotkeys (Ctrl+Shift+A / Ctrl+Shift+X) are registered
     // natively via Win32 RegisterHotKey inside `win_calls_media::spawn_call_hotkeys`.
+    let saved = load_settings().unwrap_or_default();
+    if let Err(err) = apply_toggle_shortcut(app, &saved.behavior.toggle_shortcut) {
+        eprintln!("[Bifrost] {err}");
+    }
+}
+
+#[cfg(not(desktop))]
+fn register_global_shortcuts(_app: &tauri::AppHandle) {}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn update_toggle_shortcut(app: tauri::AppHandle, shortcut: String) -> Result<(), String> {
+    apply_toggle_shortcut(&app, &shortcut)
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn update_toggle_shortcut(_app: tauri::AppHandle, _shortcut: String) -> Result<(), String> {
+    Err("Global shortcuts are not supported on mobile".to_string())
 }
 
 fn validate_snapshot_internal(snapshot: &sync::ProductivitySnapshotEnvelope) -> sync::SyncValidationResult {
@@ -3350,6 +3938,23 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         .manage(bifrost_link::BifrostState::default());
 
+    #[cfg(desktop)]
+    {
+        use tauri::Emitter;
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init())
+            .plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app, _shortcut, event| {
+                        if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                            let _ = app.emit("bifrost-toggle-visibility", ());
+                        }
+                    })
+                    .build(),
+            );
+    }
+
     #[cfg(target_os = "windows")]
     {
         builder = builder.plugin(tauri_plugin_autostart::init(
@@ -3370,11 +3975,15 @@ pub fn run() {
             is_foreground_fullscreen,
             get_foreground_app,
             get_recent_apps,
+            close_recent_app,
             focus_or_launch_recent_app,
             get_system_stats,
+            gaming_osd::get_gaming_osd_stats,
+            get_privacy_status,
             get_scale_factor,
             // Media session
             get_media_session,
+            win_calls_media::fetch_media_lyrics,
             media_play_pause,
             media_next,
             media_previous,
@@ -3408,6 +4017,13 @@ pub fn run() {
             // Settings persistence
             load_settings,
             save_settings,
+            update_appearance_settings,
+            open_settings_window,
+            update_toggle_shortcut,
+            get_system_user_name,
+            // Installed media players
+            scan_installed_media_players,
+            launch_media_player,
             // Productivity backup/sync skeleton
             validate_productivity_snapshot,
             export_productivity_backup,
@@ -3431,6 +4047,7 @@ pub fn run() {
             bifrost_link::bifrost_confirm_sas,
             bifrost_link::bifrost_unpair,
             bifrost_link::bifrost_refresh_devices,
+            bifrost_link::bifrost_reconnect_peer,
             bifrost_link::bifrost_dismiss_phone_notification,
             bifrost_link::bifrost_notification_action,
             bifrost_link::bifrost_call_command,
@@ -3439,10 +4056,30 @@ pub fn run() {
             bifrost_link::bifrost_stop_mirror,
             bifrost_link::bifrost_get_mirror_state,
             bifrost_link::bifrost_mirror_input,
+            bifrost_link::bifrost_mirror_keyframe,
             bifrost_link::bifrost_mirror_power,
             bifrost_link::bifrost_mirror_rotate,
             bifrost_link::bifrost_set_remote_input,
             bifrost_link::bifrost_send_files,
+            bifrost_link::get_phone_contacts,
+            bifrost_link::get_phone_call_logs,
+            bifrost_link::dial_phone_number,
+            bifrost_link::answer_phone_call,
+            bifrost_link::reject_phone_call,
+            bifrost_link::end_phone_call,
+            bifrost_link::set_call_audio_on_pc,
+            bifrost_link::list_phone_app_windows,
+            bifrost_link::start_app_window_mirror,
+            bifrost_link::stop_app_window_mirror,
+            bifrost_link::start_pc_mirror_to_phone,
+            bifrost_link::stop_pc_mirror_to_phone,
+            bifrost_link::start_phone_as_speaker,
+            bifrost_link::stop_phone_as_speaker,
+            bifrost_link::start_phone_webcam,
+            bifrost_link::stop_phone_webcam,
+            bifrost_link::start_phone_mic,
+            bifrost_link::stop_phone_mic,
+            bifrost_link::trigger_phone_doc_scan,
             // Bifrost Clipboard Vault & Sync
             win_clipboard::get_clipboard_history,
             win_clipboard::copy_clipboard_item,
@@ -3468,8 +4105,18 @@ pub fn run() {
             // Desktop-only UX (tray icon / window positioning). Mobile builds should skip this.
             #[cfg(desktop)]
             {
+                use tauri::Emitter;
+                use tauri::menu::PredefinedMenuItem;
+
+                let toggle_vis_i = MenuItem::with_id(app, "tray_toggle_visibility", "Show / Hide Island", true, None::<&str>)
+                    .map_err(|e| e.to_string())?;
                 let expand_i = MenuItem::with_id(app, "workflow_toggle_expand", "Toggle Expand", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
+                let tuck_i = MenuItem::with_id(app, "tray_tuck_5s", "Tuck for 5s", true, None::<&str>)
+                    .map_err(|e| e.to_string())?;
+                let recenter_i = MenuItem::with_id(app, "tray_recenter", "Recenter Island", true, None::<&str>)
+                    .map_err(|e| e.to_string())?;
+                let sep1 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
                 let open_link_i = MenuItem::with_id(app, "workflow_open_link", "Phone Link & Mirror", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
                 let open_clip_i = MenuItem::with_id(app, "workflow_open_clipboard", "Clipboard Vault", true, None::<&str>)
@@ -3480,11 +4127,33 @@ pub fn run() {
                     .map_err(|e| e.to_string())?;
                 let quick_task_i = MenuItem::with_id(app, "workflow_quick_task", "Quick Add Task", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
+                let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
+                let open_settings_i = MenuItem::with_id(app, "workflow_open_settings", "Open Settings", true, None::<&str>)
+                    .map_err(|e| e.to_string())?;
+                let check_updates_i = MenuItem::with_id(app, "tray_check_updates", "Check for Updates", true, None::<&str>)
+                    .map_err(|e| e.to_string())?;
+                let sep3 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
                 let quit_i = MenuItem::with_id(app, "quit", "Quit Bifrost", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
                 let menu = Menu::with_items(
                     app,
-                    &[&expand_i, &open_link_i, &open_clip_i, &open_shelf_i, &open_prod_i, &quick_task_i, &quit_i],
+                    &[
+                        &toggle_vis_i,
+                        &expand_i,
+                        &tuck_i,
+                        &recenter_i,
+                        &sep1,
+                        &open_link_i,
+                        &open_clip_i,
+                        &open_shelf_i,
+                        &open_prod_i,
+                        &quick_task_i,
+                        &sep2,
+                        &open_settings_i,
+                        &check_updates_i,
+                        &sep3,
+                        &quit_i,
+                    ],
                 )
                 .map_err(|e| e.to_string())?;
                 let mut tray_builder = TrayIconBuilder::new()
@@ -3492,6 +4161,33 @@ pub fn run() {
                     .show_menu_on_left_click(true)
                     .on_menu_event(move |app, event| {
                         match event.id.as_ref() {
+                            "tray_toggle_visibility" => {
+                                let _ = app.emit("bifrost-toggle-visibility", ());
+                            }
+                            "tray_tuck_5s" => {
+                                let _ = app.emit("bifrost-tuck-5s", ());
+                            }
+                            "tray_recenter" => {
+                                let mut saved = load_settings().unwrap_or_default();
+                                saved.layout.position_anchor = "center".to_string();
+                                saved.layout.position_x_ratio = 0.5;
+                                saved.layout.monitor_name = None;
+                                let _ = save_settings(app.clone(), saved);
+                                if let Some(window) = app.get_webview_window("main") {
+                                    let raw_window: tauri::Window = window.as_ref().window();
+                                    let width_logical = raw_window
+                                        .outer_size()
+                                        .ok()
+                                        .zip(raw_window.current_monitor().ok().flatten())
+                                        .map(|(sz, mon)| sz.width as f64 / mon.scale_factor().max(1.0))
+                                        .unwrap_or(480.0);
+                                    let _ = apply_monitor_window_position(&raw_window, width_logical, None, 0.5);
+                                }
+                                let _ = app.emit("bifrost-settings-updated", ());
+                            }
+                            "tray_check_updates" => {
+                                let _ = app.emit("bifrost-check-updates", ());
+                            }
                             "workflow_toggle_expand" => {
                                 workflows::emit_action(
                                     app,
@@ -3528,6 +4224,14 @@ pub fn run() {
                                 workflows::emit_action(
                                     app,
                                     workflows::WorkflowActionId::OpenProductivityTab,
+                                    "tray",
+                                    None,
+                                );
+                            }
+                            "workflow_open_settings" => {
+                                workflows::emit_action(
+                                    app,
+                                    workflows::WorkflowActionId::OpenSettingsTab,
                                     "tray",
                                     None,
                                 );

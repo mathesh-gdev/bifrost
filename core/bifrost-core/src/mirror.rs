@@ -61,7 +61,7 @@ const AUDIO_QUEUE: usize = 24;
 /// Video stops going out once the oldest packet not yet reported received is
 /// this much later than a round trip takes. QUIC would take megabytes more, and
 /// on a slow link that's many seconds between moving the pointer and seeing it.
-const MAX_LAG: Duration = Duration::from_millis(250);
+const MAX_LAG: Duration = Duration::from_millis(600);
 /// How long a measured round trip stays in use: long enough to span a busy
 /// spell, short enough to notice a move from Wi-Fi to a relay.
 const TRIP_MEMORY: Duration = Duration::from_secs(10);
@@ -1077,15 +1077,17 @@ impl MirrorStream {
         tokio::spawn(async move {
             let mut pacer = paced.then(Pacer::default);
             let mut reports = [0u8; 256];
+            let mut recv_open = true;
             'stream: loop {
                 let now = Instant::now();
                 let hold = pacer.as_mut().is_some_and(|p| p.hold(now));
                 let check = pacer.as_ref().and_then(Pacer::next_check);
                 let next = tokio::select! {
                     _ = stopped.notified() => break,
+                    _ = send.stopped() => break,
                     // Each byte is a packet received. The other side stops
                     // reading (STOP_SENDING) when it's done watching.
-                    read = recv.read(&mut reports) => match read {
+                    read = recv.read(&mut reports), if recv_open => match read {
                         Ok(Some(count)) => {
                             let rate = pacer.as_mut().and_then(|p| p.reported(Instant::now(), count));
                             if let Some(rate) = rate {
@@ -1093,7 +1095,12 @@ impl MirrorStream {
                             }
                             continue;
                         }
-                        Ok(None) | Err(_) => break,
+                        Ok(None) => {
+                            recv_open = false;
+                            pacer = None;
+                            continue;
+                        }
+                        Err(_) => break,
                     },
                     () = tokio::time::sleep_until(check.unwrap_or(now).into()), if check.is_some() => continue,
                     next = packets.recv(), if !hold => next,
@@ -1122,7 +1129,7 @@ impl MirrorStream {
                     // viewer is gone or the link is hopeless, and a stop mustn't wait on it.
                     let write_res = tokio::select! {
                         _ = stopped.notified() => break 'stream,
-                        res = tokio::time::timeout(Duration::from_secs(5), written) => res,
+                        res = tokio::time::timeout(Duration::from_secs(12), written) => res,
                     };
                     if !matches!(write_res, Ok(Ok(()))) {
                         break 'stream;
@@ -1234,10 +1241,11 @@ mod tests {
         assert_eq!(pacer.reported(t + ms(100), 1), None);
         assert_eq!(pacer.round_trip(), ms(100));
 
+        let max_lag_ms = MAX_LAG.as_millis() as u64;
         pacer.written(t + ms(1000), 1000);
-        assert!(!pacer.hold(t + ms(1000 + 100 + 250)), "a round trip plus what's allowed");
-        assert_eq!(pacer.next_check(), Some(t + ms(1000 + 100 + 250)));
-        assert!(pacer.hold(t + ms(1000 + 100 + 251)));
+        assert!(!pacer.hold(t + ms(1000 + 100 + max_lag_ms)), "a round trip plus what's allowed");
+        assert_eq!(pacer.next_check(), Some(t + ms(1000 + 100 + max_lag_ms)));
+        assert!(pacer.hold(t + ms(1000 + 100 + max_lag_ms + 1)));
         assert_eq!(pacer.next_check(), None, "a report ends this wait");
     }
 
@@ -1251,9 +1259,9 @@ mod tests {
         // Two 50 kB packets, on a link that takes 1.3 s over them and 100 ms back.
         pacer.written(t + ms(1000), 50_000);
         pacer.written(t + ms(1001), 50_000);
-        assert!(pacer.hold(t + ms(1400)));
-        assert_eq!(pacer.reported(t + ms(1600), 1), None);
-        assert!(pacer.hold(t + ms(1700)), "half of it hasn't arrived");
+        assert!(pacer.hold(t + ms(1750)));
+        assert_eq!(pacer.reported(t + ms(1800), 1), None);
+        assert!(pacer.hold(t + ms(1900)), "half of it hasn't arrived");
         let rate = pacer.reported(t + ms(2400), 1).expect("measured");
         assert_eq!(rate, 100_000 * 8 * 1000 / 1300);
         assert!(!pacer.hold(t + ms(2400)));

@@ -1695,6 +1695,8 @@
     <string name="settings_own_name">このスマートフォンの名前</string>
     <string name="settings_own_name_change">変更</string>
     <string name="settings_own_name_hint">PC でのこのスマートフォンの表示名です。空欄にすると %1$s を使います。</string>
+    <string name="action_send">送信</string>
+    <string name="send_confirm_title">「%1$s」に送信しますか？</string>
 </resources>
 
 

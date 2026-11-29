@@ -187,8 +187,6 @@ class MirrorService : Service() {
         val (initW, initH, initDpi) = ScreenEncoder.computeScreenSize(this@MirrorService, request.maxSize)
         // With the screen off (phone in a pocket) there's nothing to show yet.
         app.bifrost.android.elevated.Elevated.wakeScreen()
-        // Straight off when it's meant to stay off, so it barely lights up.
-        if (request.screenOff) app.bifrost.android.elevated.Elevated.setScreenOff(true)
         val preferredCodec = core.mirrorCodecs(pc).firstOrNull() ?: "h264"
         val codec = ScreenEncoder.selectCodec(preferredCodec)
         val socket = app.bifrost.android.elevated.Elevated.openScreen(
@@ -359,7 +357,8 @@ class MirrorService : Service() {
         // Only the helper's own display keeps drawing with the panel off; a
         // screen-capture mirror would freeze on its last frame (#520), so the
         // panel stays on and the phone is only kept awake.
-        val panelOff = screenOff && elevatedSocket != null
+        val isLocked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        val panelOff = screenOff && elevatedSocket != null && !isLocked
         StreamPower.set(this, StreamPower.SCREEN, active, stayAwake || screenOff, panelOff)
     }
 
@@ -437,6 +436,7 @@ class MirrorService : Service() {
         elevatedStarting = false
         _session.value = MirrorSession()
         StreamPower.set(this, StreamPower.SCREEN, streaming = false)
+        app.bifrost.android.elevated.Elevated.setScreenOff(false)
         elevatedDisplayListener?.let {
             getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it)
         }

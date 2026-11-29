@@ -18,6 +18,8 @@ interface FileShelfModuleProps {
   peers: PeerSummary[];
   latestTransfer: TransferProgressItem | null;
   isDraggingFile: boolean;
+  recentDroppedPaths?: string[];
+  onDismissRecentDrop?: () => void;
   error: string | null;
   onSendToPhone: (paths: string[], deviceId?: string) => void;
   onRemoveItem: (id: string) => void;
@@ -42,6 +44,8 @@ export function FileShelfModule({
   peers,
   latestTransfer,
   isDraggingFile,
+  recentDroppedPaths = [],
+  onDismissRecentDrop,
   error,
   onSendToPhone,
   onRemoveItem,
@@ -62,6 +66,18 @@ export function FileShelfModule({
   const onlinePhones = peers.filter((p) => p.online);
   const effectivePeerId =
     selectedPeerId || onlinePhones[0]?.id || peers[0]?.id || undefined;
+  const quickSendPeer =
+    onlinePhones.length === 1
+      ? onlinePhones[0]
+      : onlinePhones.length === 0
+        ? peers[0]
+        : peers.find((p) => p.id === effectivePeerId) ?? onlinePhones[0] ?? peers[0];
+  const showInstantSendBanner =
+    recentDroppedPaths.length > 0 &&
+    !!quickSendPeer &&
+    (onlinePhones.length === 1 || (onlinePhones.length === 0 && peers.length > 0));
+  const droppedLeadName =
+    recentDroppedPaths[0]?.split(/[/\\]/).pop() ?? "Dropped file";
 
   const activePaths =
     selectedIds.length > 0
@@ -152,6 +168,56 @@ export function FileShelfModule({
           )}
         </div>
       </div>
+
+      {showInstantSendBanner && quickSendPeer && (
+        <div
+          className="px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2"
+          style={{
+            borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 45%, transparent)",
+            backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 12%, transparent)",
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-medium text-white truncate">
+              {recentDroppedPaths.length === 1
+                ? droppedLeadName
+                : `${recentDroppedPaths.length} files ready`}
+            </div>
+            <div className="text-[10px] text-zinc-400 truncate">
+              {quickSendPeer.online
+                ? `Ready to send to ${quickSendPeer.name}`
+                : `${quickSendPeer.name} is offline — send when connected`}
+            </div>
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onSendToPhone(recentDroppedPaths, quickSendPeer.id);
+                onDismissRecentDrop?.();
+              }}
+              style={{
+                backgroundColor: "var(--bifrost-accent, #22D3EE)",
+                color: "#09090B",
+              }}
+              className="h-7 px-2.5 rounded-md text-[11px] font-semibold flex items-center gap-1 hover:opacity-90"
+            >
+              <Send className="w-3 h-3" />
+              Send to {quickSendPeer.name}
+            </button>
+            {onDismissRecentDrop && (
+              <button
+                type="button"
+                onClick={onDismissRecentDrop}
+                aria-label="Dismiss quick send"
+                className="h-7 w-6 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 text-[12px] flex items-center justify-center"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {latestTransfer && (
         <div className="px-2.5 py-1.5 rounded-md border border-cyan-400/30 bg-cyan-400/10 text-[11px] text-cyan-200 flex items-center justify-between gap-2 tabular-nums">

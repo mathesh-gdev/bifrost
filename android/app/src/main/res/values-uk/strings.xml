@@ -1720,6 +1720,8 @@
     <string name="settings_own_name">Назва цього телефона</string>
     <string name="settings_own_name_change">Змінити</string>
     <string name="settings_own_name_hint">Як цей телефон показується на ваших ПК. Залиште порожнім, щоб використовувати %1$s.</string>
+    <string name="action_send">Надіслати</string>
+    <string name="send_confirm_title">Надіслати на «%1$s»?</string>
 </resources>
 
 

@@ -1,6 +1,6 @@
 [package]
 name = "bifrost-desktop"
-version = "0.1.6"
+version = "0.1.8"
 description = "Bifrost — Local-first Windows Dynamic Island and Phone Link companion"
 authors = ["Bifrost contributors"]
 edition = "2024"
@@ -15,6 +15,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+tauri-plugin-global-shortcut = "2"
 bifrost-core.workspace = true
 bifrost-protocol.workspace = true
 tokio.workspace = true
@@ -26,6 +29,7 @@ sysinfo = "0.33"
 base64 = "0.22"
 dirs = "6"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "query"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 brightness = "0.8"
@@ -46,6 +50,10 @@ features = [
   "Win32_System_Memory",
   "Win32_System_Ole",
   "Win32_System_LibraryLoader",
+  "Win32_System_Diagnostics_Etw",
+  "Win32_System_Performance",
+  "Win32_System_Registry",
+  "Win32_System_Time",
   "Win32_System_Power",
   "Win32_System_Threading",
   "Win32_System_WinRT",
@@ -69,3 +77,4 @@ features = [
 ]
 
 [lints]
+

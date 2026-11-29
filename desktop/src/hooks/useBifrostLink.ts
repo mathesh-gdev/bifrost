@@ -290,13 +290,41 @@ export function useBifrostLink() {
     }
   }, []);
 
-  const stopMirror = useCallback(async (deviceId: string) => {
-    try {
-      await tauriInvoke("bifrost_stop_mirror", { deviceId });
-    } catch (e) {
-      setError(String(e));
-    }
-  }, []);
+  const stopMirror = useCallback(
+    async (deviceId: string) => {
+      setError(null);
+      try {
+        setSnapshot((prev) => ({
+          ...prev,
+          mirroring: false,
+          mirrorPeer: null,
+        }));
+        await tauriInvoke("bifrost_stop_mirror", { deviceId });
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        await refreshSnapshot();
+      }
+    },
+    [refreshSnapshot]
+  );
+
+  const reconnectPeer = useCallback(
+    async (deviceId: string) => {
+      setError(null);
+      try {
+        try {
+          await tauriInvoke("bifrost_reconnect_peer", { deviceId }, { silent: true });
+        } catch {
+          await tauriInvoke("bifrost_refresh_devices");
+        }
+        await refreshSnapshot();
+      } catch (e) {
+        setError(String(e));
+      }
+    },
+    [refreshSnapshot]
+  );
 
   const setRemoteInput = useCallback(async (deviceId: string, enabled: boolean) => {
     setError(null);
@@ -345,6 +373,7 @@ export function useBifrostLink() {
     confirmSas,
     unpair,
     refreshDevices,
+    reconnectPeer,
     dismissPhoneNotification,
     runNotificationAction,
     callCommand,

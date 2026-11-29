@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
-import { tauriInvoke } from "../lib/tauri";
+import { listen } from "@tauri-apps/api/event";
+import { isTauriAvailable, tauriInvoke } from "../lib/tauri";
 import type { AppSettings } from "./useSettings";
 
 export type PillMode = "island" | "notch";
@@ -114,6 +115,43 @@ export function useAppearance() {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | null = null;
+
+    const applyFromSettings = (incoming: AppSettings | undefined) => {
+      if (!incoming?.appearance || !active) return;
+      setSaved({
+        mode: (incoming.appearance.mode as PillMode) || APPEARANCE_DEFAULTS.mode,
+        opacity: incoming.appearance.opacity ?? APPEARANCE_DEFAULTS.opacity,
+        accentColor: incoming.appearance.accent_color || APPEARANCE_DEFAULTS.accentColor,
+        useAlbumAccent: incoming.appearance.use_album_accent ?? true,
+      });
+    };
+
+    const onLocalUpdate = (ev: Event) => {
+      applyFromSettings((ev as CustomEvent<AppSettings>).detail);
+    };
+    window.addEventListener("bifrost-settings-updated", onLocalUpdate);
+
+    if (isTauriAvailable()) {
+      listen<AppSettings>("settings-changed", (ev) => {
+        applyFromSettings(ev.payload);
+      })
+        .then((fn) => {
+          if (active) unlisten = fn;
+          else fn();
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener("bifrost-settings-updated", onLocalUpdate);
+      if (unlisten) unlisten();
+    };
+  }, []);
+
   const isEditing = draft !== null;
   const active = draft ?? saved;
 
@@ -131,20 +169,15 @@ export function useAppearance() {
       setSaved(draft);
       setDraft(null);
       try {
-        // Save to Rust backend
-        const loaded = await tauriInvoke<AppSettings>("load_settings");
-        if (loaded) {
-          loaded.appearance = {
+        await tauriInvoke<AppSettings>("update_appearance_settings", {
+          appearance: {
             mode: draft.mode,
             opacity: draft.opacity,
             accent_color: draft.accentColor,
             use_album_accent: draft.useAlbumAccent,
-          };
-          await tauriInvoke("save_settings", { settings: loaded });
-        }
+          },
+        });
       } catch (e) {
-        // Persist failed: undo the optimistic UI so the user isn't left with
-        // settings that silently revert on next launch.
         console.warn("[useAppearance] Failed to save appearance", e);
         setSaved(previous);
         setDraft(draft);
@@ -159,16 +192,14 @@ export function useAppearance() {
     setSaved(defaults);
     setDraft(null);
     try {
-      const loaded = await tauriInvoke<AppSettings>("load_settings");
-      if (loaded) {
-        loaded.appearance = {
+      await tauriInvoke<AppSettings>("update_appearance_settings", {
+        appearance: {
           mode: defaults.mode,
           opacity: defaults.opacity,
           accent_color: defaults.accentColor,
           use_album_accent: defaults.useAlbumAccent,
-        };
-        await tauriInvoke("save_settings", { settings: loaded });
-      }
+        },
+      });
     } catch (e) {
       console.warn("[useAppearance] Failed to reset appearance", e);
       setSaved(previous);

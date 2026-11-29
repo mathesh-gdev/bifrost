@@ -1633,4 +1633,6 @@
     <string name="settings_own_name">Tên của điện thoại này</string>
     <string name="settings_own_name_change">Đổi</string>
     <string name="settings_own_name_hint">Tên điện thoại này hiển thị trên các máy tính của bạn. Để trống để dùng %1$s.</string>
+    <string name="action_send">Gửi</string>
+    <string name="send_confirm_title">Gửi tới \"%1$s\"?</string>
 </resources>

@@ -1,7 +1,46 @@
-import { motion } from "motion/react";
-import { useState, useCallback, useRef, useMemo } from "react";
-import type { MediaInfo, MediaTimeline, MediaPlaybackInfo } from "../../../hooks/useMediaSession";
+import { motion, AnimatePresence } from "motion/react";
+import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { Music, RefreshCw, Play, Disc3, ChevronDown, AlignLeft } from "lucide-react";
+import type { MediaInfo, MediaTimeline, MediaPlaybackInfo, InstalledMediaPlayer } from "../../../hooks/useMediaSession";
+import { tauriInvoke, isTauriAvailable } from "../../../lib/tauri";
 import { microInteractions, gpuLayerHints } from "../animations";
+
+interface LyricsResponseDto {
+  synced_lyrics?: string | null;
+  plain_lyrics?: string | null;
+}
+
+interface ParsedLyricLine {
+  timeMs: number | null;
+  text: string;
+}
+
+function parseLrcLines(synced?: string | null, plain?: string | null): ParsedLyricLine[] {
+  if (synced) {
+    const out: ParsedLyricLine[] = [];
+    const regex = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+    for (const raw of synced.split(/\r?\n/)) {
+      const match = raw.match(regex);
+      if (match) {
+        const mins = Number(match[1]);
+        const secs = Number(match[2]);
+        const msStr = (match[3] || "0").padEnd(3, "0").slice(0, 3);
+        const ms = mins * 60_000 + secs * 1000 + Number(msStr);
+        const text = match[4].trim();
+        if (text) out.push({ timeMs: ms, text });
+      }
+    }
+    if (out.length > 0) return out;
+  }
+  if (plain) {
+    return plain
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((text) => ({ timeMs: null, text }));
+  }
+  return [];
+}
 
 // =============================================================================
 // Media Playing Indicator (animated bars for idle/hover)
@@ -257,8 +296,12 @@ function getSourceLabel(appName: string | undefined): string | null {
   const lower = appName.toLowerCase();
   let result: string | null;
   
-  if (lower.includes("youtube")) result = "YouTube";
+  if (lower.includes("spotify web")) result = "Spotify Web";
+  else if (lower.includes("youtube music")) result = "YouTube Music";
+  else if (lower.includes("youtube")) result = "YouTube";
   else if (lower.includes("spotify")) result = "Spotify";
+  else if (lower.includes("soundcloud")) result = "SoundCloud";
+  else if (lower.includes("apple music")) result = "Apple Music";
   else if (lower.includes("chrome")) result = "Chrome";
   else if (lower.includes("firefox")) result = "Firefox";
   else if (lower.includes("edge")) result = "Edge";
@@ -274,12 +317,37 @@ function getSourceLabel(appName: string | undefined): string | null {
   return result;
 }
 
+interface PlayerIconProps {
+  player: InstalledMediaPlayer;
+}
+
+function PlayerIcon({ player }: PlayerIconProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (player.iconDataUrl && !imgFailed) {
+    return (
+      <img
+        src={player.iconDataUrl}
+        alt=""
+        className="w-5 h-5 rounded object-contain flex-shrink-0"
+        onError={() => setImgFailed(true)}
+      />
+    );
+  }
+
+  return <Disc3 className="w-4 h-4 text-cyan-300/80 flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+}
+
 interface MediaExpandedProps {
   media: MediaInfo | null;
   recentSources?: string[];
   timeline?: MediaTimeline | null;
   playbackInfo?: MediaPlaybackInfo | null;
   accentColor?: string;
+  installedPlayers?: InstalledMediaPlayer[];
+  isScanningPlayers?: boolean;
+  onScanPlayers?: () => void;
+  onLaunchPlayer?: (exePath: string) => void;
   onPlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -295,6 +363,10 @@ export function MediaExpanded({
   timeline,
   playbackInfo,
   accentColor,
+  installedPlayers = [],
+  isScanningPlayers = false,
+  onScanPlayers,
+  onLaunchPlayer,
   onPlayPause,
   onNext,
   onPrevious,
@@ -303,6 +375,79 @@ export function MediaExpanded({
   onPauseOthers,
   onSeek,
 }: MediaExpandedProps) {
+  const [showPlayersDrawer, setShowPlayersDrawer] = useState(false);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [lyricsLines, setLyricsLines] = useState<ParsedLyricLine[]>([]);
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsTrackKey, setLyricsTrackKey] = useState("");
+  const activeLyricRef = useRef<HTMLDivElement | null>(null);
+  const [hasScannedOnce, setHasScannedOnce] = useState(false);
+  const autoScanTriggeredRef = useRef(false);
+
+  const trackKey = media ? `${media.artist}::${media.title}` : "";
+
+  useEffect(() => {
+    if (!showLyrics || !media || !isTauriAvailable()) return;
+    if (trackKey === lyricsTrackKey && lyricsLines.length > 0) return;
+    let mounted = true;
+    setLyricsLoading(true);
+    setLyricsTrackKey(trackKey);
+    const durationSecs = timeline?.durationMs ? Math.round(timeline.durationMs / 1000) : null;
+    tauriInvoke<LyricsResponseDto | null>(
+      "fetch_media_lyrics",
+      {
+        artist: media.artist,
+        title: media.title,
+        durationSecs,
+      },
+      { silent: true }
+    )
+      .then((res) => {
+        if (!mounted) return;
+        setLyricsLines(parseLrcLines(res?.synced_lyrics, res?.plain_lyrics));
+      })
+      .catch(() => {
+        if (mounted) setLyricsLines([]);
+      })
+      .finally(() => {
+        if (mounted) setLyricsLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [showLyrics, trackKey, media, timeline?.durationMs, lyricsTrackKey, lyricsLines.length]);
+
+  const activeLyricIdx = useMemo(() => {
+    if (!timeline || lyricsLines.length === 0) return -1;
+    let best = -1;
+    for (let i = 0; i < lyricsLines.length; i++) {
+      const t = lyricsLines[i].timeMs;
+      if (t !== null && t <= timeline.positionMs + 250) {
+        best = i;
+      }
+    }
+    return best;
+  }, [lyricsLines, timeline]);
+
+  useEffect(() => {
+    if (showLyrics && activeLyricIdx >= 0 && activeLyricRef.current) {
+      activeLyricRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [showLyrics, activeLyricIdx]);
+
+  useEffect(() => {
+    if (!media && onScanPlayers && !autoScanTriggeredRef.current && installedPlayers.length === 0) {
+      autoScanTriggeredRef.current = true;
+      setHasScannedOnce(true);
+      onScanPlayers();
+    }
+  }, [media, onScanPlayers, installedPlayers.length]);
+
+  const handleScanClick = useCallback(() => {
+    setHasScannedOnce(true);
+    onScanPlayers?.();
+  }, [onScanPlayers]);
+
   // Memoize source label to avoid recalculation
   const sourceLabel = useMemo(() => {
     if (!media) return null;
@@ -311,14 +456,96 @@ export function MediaExpanded({
 
   if (!media) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-4">
-        <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
-          <span className="text-2xl opacity-50">🎵</span>
+      <div className="flex flex-col gap-3 py-2">
+        <div className="flex flex-col items-center justify-center gap-1.5 py-1 text-center">
+          <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/10 flex items-center justify-center">
+            <Music className="w-5 h-5 text-white/60" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <span className="text-white/85 text-[13px] font-medium">No media playing</span>
+          <span className="text-white/55 text-[11px] max-w-prose">
+            Play music or launch an installed player below
+          </span>
         </div>
-        <span className="text-white/80 text-[13px]">No media playing</span>
-        <span className="text-white/60 text-[12px]">
-          Play something in Spotify, YouTube, etc.
-        </span>
+
+        {/* Installed media player scanner */}
+        <div className="rounded-lg bg-white/[0.04] border border-white/10 p-2 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-white/75 text-[11px] font-medium uppercase tracking-wider">
+              Installed Players
+            </span>
+            <button
+              type="button"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] transition-colors ${
+                showLyrics
+                  ? "bg-white/20 text-white"
+                  : "bg-white/10 text-white/75 hover:text-white hover:bg-white/15"
+              }`}
+              aria-expanded={showLyrics}
+              aria-label="Toggle song lyrics"
+              onClick={() => setShowLyrics((v) => !v)}
+            >
+              <AlignLeft className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>Lyrics</span>
+            </button>
+            {onScanPlayers && (
+              <motion.button
+                type="button"
+                disabled={isScanningPlayers}
+                onClick={handleScanClick}
+                aria-label="Scan for installed media players"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] text-white/90 font-medium transition-colors disabled:opacity-50"
+                whileTap={{ scale: 0.96 }}
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${isScanningPlayers ? "animate-spin" : ""}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{isScanningPlayers ? "Scanning..." : "Scan Players"}</span>
+              </motion.button>
+            )}
+          </div>
+
+          {isScanningPlayers && installedPlayers.length === 0 ? (
+            <div className="grid grid-cols-2 gap-1.5" aria-busy="true" aria-label="Scanning for media players">
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className="h-9 rounded-md bg-white/[0.06] animate-pulse border border-white/5"
+                />
+              ))}
+            </div>
+          ) : installedPlayers.length > 0 ? (
+            <div className="grid grid-cols-2 gap-1.5 max-h-28 overflow-y-auto pr-0.5">
+              {installedPlayers.map((player) => (
+                <motion.button
+                  key={player.id}
+                  type="button"
+                  onClick={() => onLaunchPlayer?.(player.exePath)}
+                  aria-label={`Open ${player.name}`}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors group"
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <PlayerIcon player={player} />
+                  <span className="text-[11px] text-white/90 truncate flex-1 font-medium">
+                    {player.name}
+                  </span>
+                  <Play
+                    className="w-3 h-3 text-white/40 group-hover:text-cyan-300 flex-shrink-0 transition-colors"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </motion.button>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-2 text-[11px] text-white/50">
+              {hasScannedOnce
+                ? "No media players found on this PC"
+                : "Tap Scan Players to find Spotify, VLC, and more"}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -327,9 +554,18 @@ export function MediaExpanded({
     <div className="flex flex-col gap-3 py-1">
       {/* Now Playing Info */}
       <div className="flex items-center gap-3">
-        {/* Album art placeholder */}
-        <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500/30 to-purple-500/30 flex items-center justify-center flex-shrink-0">
-          <span className="text-xl">🎵</span>
+        {/* Real Album art or fallback */}
+        <div className="w-12 h-12 rounded-lg bg-white/10 border border-white/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+          {media.albumArtDataUrl ? (
+            <img
+              src={media.albumArtDataUrl}
+              alt={media.album || media.title || "Album art"}
+              className="w-full h-full object-cover"
+              draggable={false}
+            />
+          ) : (
+            <Music className="w-5 h-5 text-white/75" strokeWidth={1.75} aria-hidden="true" />
+          )}
         </div>
 
         {/* Track info - single line each, source one line */}
@@ -474,18 +710,149 @@ export function MediaExpanded({
         )}
       </div>
 
-      {(recentSources.length > 0 || onPauseOthers) && (
+      {(recentSources.length > 0 || onPauseOthers || onScanPlayers) && (
         <div className="flex flex-col gap-1.5 mt-1">
-          {onPauseOthers && (
+          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+            {onPauseOthers && (
+              <button
+                type="button"
+                className="px-2 py-1 rounded text-[10px] bg-white/10 text-white/75 hover:text-white hover:bg-white/15 transition-colors"
+                aria-label="Pause audio in other apps"
+                onClick={onPauseOthers}
+              >
+                Pause other sessions
+              </button>
+            )}
             <button
               type="button"
-              className="self-center px-2 py-1 rounded text-[10px] bg-white/10 text-white/75 hover:text-white hover:bg-white/15 transition-colors"
-              aria-label="Pause audio in other apps"
-              onClick={onPauseOthers}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] transition-colors ${
+                showLyrics
+                  ? "bg-white/20 text-white"
+                  : "bg-white/10 text-white/75 hover:text-white hover:bg-white/15"
+              }`}
+              aria-expanded={showLyrics}
+              aria-label="Toggle song lyrics"
+              onClick={() => setShowLyrics((v) => !v)}
             >
-              Pause other sessions
+              <AlignLeft className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>Lyrics</span>
             </button>
-          )}
+            {onScanPlayers && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] bg-white/10 text-white/75 hover:text-white hover:bg-white/15 transition-colors"
+                aria-expanded={showPlayersDrawer}
+                aria-label="Toggle installed media players"
+                onClick={() => {
+                  const nextOpen = !showPlayersDrawer;
+                  setShowPlayersDrawer(nextOpen);
+                  if (nextOpen && installedPlayers.length === 0 && !isScanningPlayers) {
+                    handleScanClick();
+                  }
+                }}
+              >
+                <span>Players</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform ${showPlayersDrawer ? "rotate-180" : ""}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+
+          <AnimatePresence>
+            {showLyrics && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="overflow-hidden"
+              >
+                <div className="rounded-md bg-white/[0.04] border border-white/10 p-2 max-h-28 overflow-y-auto flex flex-col gap-1">
+                  {lyricsLoading ? (
+                    <div className="flex flex-col gap-1.5 py-1">
+                      <div className="h-3 w-3/4 rounded bg-white/10 animate-pulse" />
+                      <div className="h-3 w-1/2 rounded bg-white/10 animate-pulse" />
+                    </div>
+                  ) : lyricsLines.length === 0 ? (
+                    <span className="text-[10px] text-white/50 text-center py-2">
+                      No lyrics found for this track
+                    </span>
+                  ) : (
+                    lyricsLines.map((line, idx) => {
+                      const isCurrent = idx === activeLyricIdx;
+                      return (
+                        <div
+                          key={`${idx}-${line.text.slice(0, 12)}`}
+                          ref={isCurrent ? activeLyricRef : undefined}
+                          className={`text-[11px] leading-snug transition-colors ${
+                            isCurrent
+                              ? "text-white font-semibold"
+                              : "text-white/45"
+                          }`}
+                        >
+                          {line.text}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {showPlayersDrawer && onScanPlayers && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="overflow-hidden"
+              >
+                <div className="rounded-md bg-white/[0.04] border border-white/10 p-1.5 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-white/60 uppercase tracking-wider">Launch Player</span>
+                    <button
+                      type="button"
+                      disabled={isScanningPlayers}
+                      onClick={handleScanClick}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[10px] text-white/80 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-2.5 h-2.5 ${isScanningPlayers ? "animate-spin" : ""}`}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{isScanningPlayers ? "Scanning..." : "Scan Players"}</span>
+                    </button>
+                  </div>
+                  {installedPlayers.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {installedPlayers.map((player) => (
+                        <button
+                          key={player.id}
+                          type="button"
+                          onClick={() => onLaunchPlayer?.(player.exePath)}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-[10px] text-white/90 transition-colors"
+                        >
+                          <PlayerIcon player={player} />
+                          <span className="truncate max-w-[90px]">{player.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-white/50 text-center py-1">
+                      {isScanningPlayers ? "Scanning installed players..." : "No media players found"}
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {recentSources.length > 0 && (
             <div className="flex flex-wrap gap-1 justify-center">
               {recentSources.slice(0, 5).map((source) => (

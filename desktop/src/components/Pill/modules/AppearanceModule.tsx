@@ -1,7 +1,9 @@
 import { motion } from "motion/react";
 import { useState } from "react";
+import { Maximize2 } from "lucide-react";
 import type { AppearanceSettings, PillMode } from "../../../hooks/useAppearance";
 import { ACCENT_PRESETS } from "../../../hooks/useAppearance";
+import { tauriInvoke } from "../../../lib/tauri";
 import { microInteractions } from "../animations";
 
 const SPEED_PRESETS = [
@@ -39,7 +41,16 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
             <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
           </svg>
         </motion.button>
-        <span className="text-white/90 text-[13px] font-medium">Appearance</span>
+        <span className="text-white/90 text-[13px] font-medium flex-1">Appearance</span>
+        <button
+          type="button"
+          onClick={() => void tauriInvoke("open_settings_window")}
+          className="h-6 px-2 rounded-md border border-white/15 bg-white/10 hover:bg-white/15 text-[10px] font-medium text-white/90 inline-flex items-center gap-1 transition-colors"
+          title="Open fullscreen settings window"
+        >
+          <Maximize2 className="w-3 h-3" strokeWidth={1.75} />
+          <span>More Options</span>
+        </button>
       </div>
 
       {/* Mode selector */}
@@ -213,8 +224,9 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
           <span className="text-white/30 text-[9px]">Use album colors as accent</span>
         </div>
         <motion.button
-          className={`w-8 h-4 rounded-full relative transition-colors ${
-            settings.useAlbumAccent ? "bg-white/30" : "bg-white/10"
+          type="button"
+          className={`w-9 h-4 rounded-full p-0.5 transition-colors flex-shrink-0 ${
+            settings.useAlbumAccent ? "bg-cyan-400/75" : "bg-white/10"
           }`}
           onClick={() => onUpdate({ useAlbumAccent: !settings.useAlbumAccent })}
           aria-label={settings.useAlbumAccent ? "Disable album art accent" : "Enable album art accent"}
@@ -222,8 +234,8 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
           whileTap={{ scale: 0.95 }}
         >
           <motion.div
-            className="w-3 h-3 rounded-full bg-white absolute top-0.5"
-            animate={{ left: settings.useAlbumAccent ? 17 : 2 }}
+            className="w-3 h-3 rounded-full bg-white shadow-sm"
+            animate={{ x: settings.useAlbumAccent ? 20 : 0 }}
             transition={{ type: "spring", stiffness: 500, damping: 30 }}
           />
         </motion.button>

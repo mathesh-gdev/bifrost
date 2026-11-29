@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowLeft, Circle, Lock, RotateCw, Square } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ArrowLeft, Circle, Lock, Power, RotateCw, Square } from "lucide-react";
 import { tauriInvoke } from "../../lib/tauri";
 
 interface MirrorConfigPayload {
@@ -78,7 +79,20 @@ function defaultCodecCandidates(codec: string, spsCodec?: string | null): string
   return Array.from(new Set(candidates));
 }
 
+const SPECIAL_KEY_MAP: Record<string, string> = {
+  Enter: "enter",
+  Backspace: "backspace",
+  Delete: "delete",
+  Tab: "tab",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  Escape: "back",
+};
+
 export function MirrorViewer({ peerId }: { peerId: string }) {
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const decoderRef = useRef<VideoDecoder | null>(null);
   const pendingConfigRef = useRef<MirrorConfigPayload | null>(null);
@@ -86,14 +100,27 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
   const configuredKeyRef = useRef<string | null>(null);
   const awaitingKeyframeRef = useRef<boolean>(true);
   const configuringRef = useRef<Promise<void> | null>(null);
+  const mirrorEndedRef = useRef<boolean>(false);
+  const lastKeyframeReqRef = useRef<number>(0);
   const [config, setConfig] = useState<MirrorConfigPayload | null>(null);
   const [status, setStatus] = useState<string>("Connecting to phone display...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [landscape, setLandscape] = useState(false);
   const [screenOff, setScreenOff] = useState(false);
+  const [stopping, setStopping] = useState(false);
+
+  const requestKeyframe = useCallback(() => {
+    const now = Date.now();
+    if (now - lastKeyframeReqRef.current < 400) return;
+    lastKeyframeReqRef.current = now;
+    void tauriInvoke("bifrost_mirror_keyframe", { deviceId: peerId }, { silent: true }).catch(() => {
+      /* optional if backend command is not registered */
+    });
+  }, [peerId]);
 
   useEffect(() => {
     let disposed = false;
+    mirrorEndedRef.current = false;
     const cleanups: Array<() => void> = [];
 
     const closeDecoder = () => {
@@ -184,7 +211,8 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
           },
           error: (err) => {
             closeDecoder();
-            setStatus(`Decoder error: ${err.message}`);
+            setStatus(`Recovering stream (${err.message})...`);
+            requestKeyframe();
           },
         });
 
@@ -245,8 +273,9 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
           })
         );
       } catch (err) {
-        awaitingKeyframeRef.current = true;
-        setStatus(`Decode error: ${err instanceof Error ? err.message : String(err)}`);
+        closeDecoder();
+        setStatus(`Recovering stream (${err instanceof Error ? err.message : String(err)})...`);
+        requestKeyframe();
       }
     };
 
@@ -256,6 +285,17 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
       void ensureConfigured(cfg);
     };
 
+    const handlePageHide = () => {
+      if (!mirrorEndedRef.current) {
+        mirrorEndedRef.current = true;
+        void tauriInvoke("bifrost_stop_mirror", { deviceId: peerId }, { silent: true }).catch(() => {
+          /* best effort on window teardown */
+        });
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    cleanups.push(() => window.removeEventListener("pagehide", handlePageHide));
+
     Promise.all([
       listen<MirrorConfigPayload>("mirror-config", (e) => {
         if (e.payload) applyConfig(e.payload);
@@ -264,6 +304,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         if (e.payload) void handleFrame(e.payload);
       }),
       listen("mirror-ended", () => {
+        mirrorEndedRef.current = true;
         closeDecoder();
         setStatus("Mirror session ended.");
       }),
@@ -300,12 +341,14 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         }
       });
 
+    surfaceRef.current?.focus();
+
     return () => {
       disposed = true;
       cleanups.forEach((fn) => fn());
       closeDecoder();
     };
-  }, []);
+  }, [peerId, requestKeyframe]);
 
   const reportInvokeError = (action: string, err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -330,6 +373,80 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
       deviceId: peerId,
       input: { type: "key", key },
     }).catch((err) => reportInvokeError("Key command", err));
+  };
+
+  const sendText = (text: string) => {
+    setErrorMsg(null);
+    tauriInvoke("bifrost_mirror_input", {
+      deviceId: peerId,
+      input: { type: "text", text },
+    }).catch((err) => reportInvokeError("Text input", err));
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+
+    const hasCtrlOrMeta = e.ctrlKey || e.metaKey;
+    if (hasCtrlOrMeta && !e.altKey) {
+      const lower = e.key.toLowerCase();
+      if (lower === "a") {
+        e.preventDefault();
+        sendKey("select_all");
+        return;
+      }
+      if (lower === "c") {
+        e.preventDefault();
+        sendKey("copy");
+        return;
+      }
+      if (lower === "x") {
+        e.preventDefault();
+        sendKey("cut");
+        return;
+      }
+      if (lower === "v") {
+        // Let onPaste handle clipboard text so the phone receives the pasted content.
+        return;
+      }
+    }
+
+    const mapped = SPECIAL_KEY_MAP[e.key];
+    if (mapped) {
+      e.preventDefault();
+      sendKey(mapped);
+      return;
+    }
+
+    if (e.key.length === 1 && !hasCtrlOrMeta && !e.altKey) {
+      e.preventDefault();
+      sendText(e.key);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const text = e.clipboardData?.getData("text");
+    if (!text) return;
+    e.preventDefault();
+    sendText(text);
+  };
+
+  const stopMirror = async () => {
+    if (stopping) return;
+    setStopping(true);
+    setErrorMsg(null);
+    mirrorEndedRef.current = true;
+    try {
+      await tauriInvoke("bifrost_stop_mirror", { deviceId: peerId });
+    } catch (err) {
+      reportInvokeError("Stop mirror", err);
+    }
+    try {
+      await getCurrentWindow().close();
+    } catch {
+      window.close();
+    } finally {
+      setStopping(false);
+    }
   };
 
   const toggleRotate = async () => {
@@ -361,10 +478,10 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
   return (
     <div className="w-screen h-screen bg-[#09090B] text-zinc-100 flex flex-col select-none">
       {/* Top Bar */}
-      <div className="h-10 px-3 border-b border-white/10 bg-[#121216] flex items-center justify-between">
+      <div className="h-10 px-3 border-b border-white/10 bg-[#121216] flex items-center justify-between gap-2">
         <span className="font-display text-xs tracking-wider text-cyan-400">BIFROST MIRROR</span>
-        <span className="text-[11px] text-zinc-400 tabular-nums">{status}</span>
-        <div className="flex items-center gap-1.5">
+        <span className="text-[11px] text-zinc-400 tabular-nums truncate">{status}</span>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           <button
             type="button"
             onClick={() => void toggleRotate()}
@@ -385,6 +502,16 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
           >
             <Lock className="w-3.5 h-3.5" />
           </button>
+          <button
+            type="button"
+            disabled={stopping}
+            onClick={() => void stopMirror()}
+            className="h-7 px-2 rounded border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 disabled:opacity-50 text-amber-300 text-[11px] font-medium flex items-center gap-1"
+            title="Stop screen mirror and close window"
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>Stop</span>
+          </button>
         </div>
       </div>
 
@@ -401,8 +528,14 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         </div>
       )}
 
-      {/* Video Surface */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-2 bg-black">
+      {/* Video Surface (focusable for laptop keyboard typing) */}
+      <div
+        ref={surfaceRef}
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
+        className="flex-1 min-h-0 flex items-center justify-center p-2 bg-black outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/40"
+      >
         <canvas
           ref={canvasRef}
           className="max-w-full max-h-full rounded-md border border-white/10 cursor-crosshair"
@@ -410,6 +543,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
             aspectRatio: config ? `${config.width} / ${config.height}` : "9 / 19.5",
           }}
           onPointerDown={(e) => {
+            surfaceRef.current?.focus();
             e.currentTarget.setPointerCapture(e.pointerId);
             sendTouch("down", e.clientX, e.clientY);
           }}

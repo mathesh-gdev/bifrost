@@ -24,23 +24,33 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,12 +73,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.bifrost.android.BifrostApplication
 import app.bifrost.android.R
+import app.bifrost.android.core.BackgroundAccess
 import app.bifrost.android.core.Core
 import app.bifrost.android.core.CoreState
 import app.bifrost.android.core.CoreStatus
@@ -947,7 +959,45 @@ private fun App(
                     ) { shownTab ->
                         when (shownTab) {
                             Tab.Home -> saveableStateHolder.SaveableStateProvider("tab_home") {
-                                HomeScreen(
+                                var batteryBannerDismissed by rememberSaveable { mutableStateOf(false) }
+                                var batteryUnrestricted by remember { mutableStateOf(BackgroundAccess.isUnrestricted(context)) }
+                                val homeLifecycleOwner = LocalLifecycleOwner.current
+                                androidx.compose.runtime.DisposableEffect(homeLifecycleOwner, context) {
+                                    val observer = LifecycleEventObserver { _, event ->
+                                        if (event == Lifecycle.Event.ON_RESUME) {
+                                            batteryUnrestricted = BackgroundAccess.isUnrestricted(context)
+                                        }
+                                    }
+                                    homeLifecycleOwner.lifecycle.addObserver(observer)
+                                    onDispose { homeLifecycleOwner.lifecycle.removeObserver(observer) }
+                                }
+                                LaunchedEffect(state.backgroundUnrestricted) {
+                                    batteryUnrestricted = BackgroundAccess.isUnrestricted(context)
+                                }
+                                Column(Modifier.fillMaxSize()) {
+                                    if (!batteryUnrestricted && !batteryBannerDismissed) {
+                                        UnrestrictedBatteryBanner(
+                                            onAllow = {
+                                                runCatching {
+                                                    context.startActivity(BackgroundAccess.requestIntent(context))
+                                                }.onFailure {
+                                                    runCatching {
+                                                        context.startActivity(BackgroundAccess.oemSettingsIntent(context))
+                                                    }
+                                                }
+                                            },
+                                            onOpenPhoneSettings = {
+                                                runCatching {
+                                                    context.startActivity(BackgroundAccess.oemSettingsIntent(context))
+                                                }
+                                            },
+                                            onDismiss = { batteryBannerDismissed = true },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                                        )
+                                    }
+                                    HomeScreen(
                                     state = state,
                                     crashCard = crashCard?.let { card ->
                                         {
@@ -1113,8 +1163,9 @@ private fun App(
                                     },
                                     highlightTarget = pendingHighlightTarget,
                                     onHighlightConsumed = { pendingHighlightTarget = null },
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
+                                }
                             }
                             Tab.Settings -> saveableStateHolder.SaveableStateProvider("tab_settings") {
                                 var relaySettingsOpen by remember { mutableStateOf(false) }
@@ -1357,6 +1408,63 @@ private fun FloatingDockTabPill(
                         drawCircle(color = statusDotColor)
                     },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UnrestrictedBatteryBanner(
+    onAllow: () -> Unit,
+    onOpenPhoneSettings: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val oemGuideRes = remember { BackgroundAccess.oemGuideResId() }
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Keep Bifrost active in the background",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = "Battery saving can stop screen mirroring or phone sync in the background. Allow unrestricted battery so Bifrost stays connected.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (oemGuideRes != null) {
+                Text(
+                    text = stringResource(oemGuideRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onAllow) {
+                    Text("Allow Unrestricted Battery")
+                }
+                if (oemGuideRes != null) {
+                    OutlinedButton(onClick = onOpenPhoneSettings) {
+                        Text("Phone Settings")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Not now")
+                }
+            }
         }
     }
 }

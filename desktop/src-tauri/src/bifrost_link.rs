@@ -4,16 +4,22 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine;
 use bifrost_core::{
-    ButtonAction, CallCommand, ConnectionPath, DECK_ACTIONS, DeckState, DesktopNotificationEvent,
-    DeviceId, DeviceInfo, DeviceKind, Direction, DiscoveredDevice, FileSource, INPUT_INJECT,
-    KeyMod, LinkState, MIRROR_VIEW, MirrorConfig, MirrorInput, MirrorSink, MirrorStart,
-    MouseButton, Node, NodeConfig, NodeEvent, Notification, OutgoingFile, PC_AUDIO, PC_HIBERNATE,
-    PC_RESTART, PC_SHUTDOWN, PairedDevice, PairingEvent, PairingFailure, Platform, PowerAction,
-    PowerLevel, RemoteInput, SlideAction, TouchAction, Transfer, TransferState, remote_keys,
+    ButtonAction, CALLS_AUDIO, CALLS_CONTROL, CALLS_DIAL, CALLS_LOG, CAMERA_CONTINUITY,
+    CONTACTS_READ, CallCommand, CallLogEntry, CameraCaptureMode, ConnectionPath, Contact,
+    DECK_ACTIONS, DeckState, DesktopNotificationEvent, DeviceId, DeviceInfo, DeviceKind,
+    Direction, DiscoveredDevice, FileSource, INPUT_INJECT, KeyMod, LinkState, MIC_LISTEN,
+    MIRROR_CAPTURE, MIRROR_H264, MIRROR_LISTEN, MIRROR_VIEW, MIRROR_VIRTUAL_DISPLAY, MicSink,
+    MirrorAudioConfig, MirrorConfig, MirrorDisplay, MirrorInput, MirrorSend, MirrorSink,
+    MirrorStart, MouseButton, Node, NodeConfig, NodeEvent, Notification, OutgoingFile, PC_AUDIO,
+    PC_HIBERNATE, PC_RESTART, PC_SHUTDOWN, PacketKind, PairedDevice, PairingEvent, PairingFailure,
+    PhoneApp, Platform, PowerAction, PowerLevel, RemoteInput, SlideAction, TouchAction, Transfer,
+    TransferState, WEBCAM_CAMERA_BACK, WEBCAM_CAMERA_FRONT, WEBCAM_VIRTUAL, WebcamConfig,
+    WebcamSink, WebcamStart, remote_keys, safe_file_name,
 };
 use qrcode::{QrCode, render::svg};
 use serde::{Deserialize, Serialize};
@@ -115,6 +121,66 @@ pub struct PairingUiState {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ContactNumberDto {
+    pub number: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactDto {
+    pub id: String,
+    pub name: String,
+    pub numbers: Vec<ContactNumberDto>,
+    pub starred: bool,
+    pub photo_base64: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallLogEntryDto {
+    pub id: String,
+    pub number: String,
+    pub name: Option<String>,
+    pub direction: String,
+    pub date: i64,
+    pub duration: u32,
+    pub photo_base64: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneAppWindowDto {
+    pub pkg: String,
+    pub label: String,
+    pub icon_base64: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebcamConfigDto {
+    pub codec: String,
+    pub width: u32,
+    pub height: u32,
+    pub camera: String,
+    pub fps: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocScanReceivedDto {
+    pub device_id: String,
+    pub request_id: String,
+    pub mode: String,
+    pub file_name: String,
+    pub mime: String,
+    pub width: u32,
+    pub height: u32,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BifrostSnapshot {
     pub local_device_id: String,
     pub local_name: String,
@@ -140,6 +206,25 @@ struct InnerState {
     mirror_peer: Option<DeviceId>,
     mirror_config: Option<MirrorConfigDto>,
     mirror_last_keyframe: Option<MirrorFrameDto>,
+    mirror_generation: u64,
+    contacts_cache: HashMap<DeviceId, Vec<ContactDto>>,
+    call_logs_cache: HashMap<DeviceId, Vec<CallLogEntryDto>>,
+    app_windows_cache: HashMap<DeviceId, Vec<PhoneAppWindowDto>>,
+    call_audio_enabled: bool,
+    call_audio_peer: Option<DeviceId>,
+    call_audio_player: Option<Arc<WasapiAudioPlayer>>,
+    call_audio_uplink_stop: Option<Arc<AtomicBool>>,
+    mirror_audio_player: Option<Arc<WasapiAudioPlayer>>,
+    next_app_mirror_session: u32,
+    app_mirror_sessions: HashMap<u32, (DeviceId, String)>,
+    pc_mirror_stop: Option<Arc<AtomicBool>>,
+    pc_mirror_peer: Option<DeviceId>,
+    phone_speaker_stop: Option<Arc<AtomicBool>>,
+    phone_speaker_peer: Option<DeviceId>,
+    webcam_peer: Option<DeviceId>,
+    webcam_config: Option<WebcamConfigDto>,
+    mic_peer: Option<DeviceId>,
+    mic_player: Option<Arc<WasapiAudioPlayer>>,
 }
 
 #[derive(Clone)]
@@ -176,6 +261,25 @@ impl BifrostState {
         let call = locked.active_call.as_ref()?;
         let peer = call.device_id.parse::<DeviceId>().ok()?;
         Some((peer, call.id.clone()))
+    }
+
+    pub fn resolve_peer(&self, device_id: Option<String>) -> Result<(Arc<Node>, DeviceId), String> {
+        let node = self.node_or_err()?;
+        if let Some(id_str) = device_id {
+            let trimmed = id_str.trim();
+            if !trimmed.is_empty() {
+                let peer: DeviceId = trimmed.parse().map_err(|_| "Invalid device ID".to_string())?;
+                return Ok((node, peer));
+            }
+        }
+        let peers = node.paired_devices().map_err(|e| e.to_string())?;
+        if let Some(online) = peers.iter().find(|p| matches!(p.link, LinkState::Online { .. })) {
+            return Ok((node, online.id));
+        }
+        if let Some(first) = peers.first() {
+            return Ok((node, first.id));
+        }
+        Err("No paired phone connected".to_string())
     }
 
     pub fn snapshot(&self) -> BifrostSnapshot {
@@ -315,6 +419,664 @@ fn bifrost_data_dir() -> PathBuf {
     dir
 }
 
+struct WasapiAudioPlayer {
+    tx: std::sync::mpsc::SyncSender<Vec<u8>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl WasapiAudioPlayer {
+    fn start(rate: u32, channels: u8) -> Self {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(32);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_flag = Arc::clone(&stop);
+
+        #[cfg(target_os = "windows")]
+        std::thread::spawn(move || {
+            use windows::Win32::Media::Audio::{
+                AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+                AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, IAudioClient, IAudioRenderClient,
+                IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, eConsole, eRender,
+            };
+            use windows::Win32::System::Com::{
+                CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+            };
+
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let Ok(enumerator): Result<IMMDeviceEnumerator, _> =
+                    CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                else {
+                    return;
+                };
+                let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
+                    return;
+                };
+                let Ok(client) = device.Activate::<IAudioClient>(CLSCTX_ALL, None) else {
+                    return;
+                };
+                let ch = u16::from(channels.clamp(1, 2));
+                let block_align = ch * 2;
+                let wfx = WAVEFORMATEX {
+                    wFormatTag: 1, // WAVE_FORMAT_PCM
+                    nChannels: ch,
+                    nSamplesPerSec: rate,
+                    nAvgBytesPerSec: rate * u32::from(block_align),
+                    nBlockAlign: block_align,
+                    wBitsPerSample: 16,
+                    cbSize: 0,
+                };
+                let flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+                if client
+                    .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000, 0, &wfx, None)
+                    .is_err()
+                {
+                    return;
+                }
+                let Ok(buffer_frames) = client.GetBufferSize() else {
+                    return;
+                };
+                let Ok(render) = client.GetService::<IAudioRenderClient>() else {
+                    return;
+                };
+                if client.Start().is_err() {
+                    return;
+                }
+                let frame_bytes = usize::from(block_align);
+                while !stop_flag.load(Ordering::Acquire) {
+                    let Ok(pcm) = rx.recv_timeout(std::time::Duration::from_millis(20)) else {
+                        continue;
+                    };
+                    if pcm.is_empty() {
+                        continue;
+                    }
+                    let mut offset = 0usize;
+                    while offset + frame_bytes <= pcm.len() && !stop_flag.load(Ordering::Acquire) {
+                        let padding = client.GetCurrentPadding().unwrap_or(buffer_frames);
+                        let avail = buffer_frames.saturating_sub(padding) as usize;
+                        if avail == 0 {
+                            std::thread::sleep(std::time::Duration::from_millis(5));
+                            continue;
+                        }
+                        let frames_left = (pcm.len() - offset) / frame_bytes;
+                        let to_write = avail.min(frames_left) as u32;
+                        if to_write == 0 {
+                            break;
+                        }
+                        if let Ok(dst) = render.GetBuffer(to_write) {
+                            let bytes_to_copy = (to_write as usize) * frame_bytes;
+                            std::ptr::copy_nonoverlapping(pcm.as_ptr().add(offset), dst, bytes_to_copy);
+                            let _ = render.ReleaseBuffer(to_write, 0);
+                            offset += bytes_to_copy;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                let _ = client.Stop();
+            }
+        });
+
+        #[cfg(not(target_os = "windows"))]
+        std::thread::spawn(move || {
+            let _ = (rate, channels);
+            while !stop_flag.load(Ordering::Acquire) {
+                let _ = rx.recv_timeout(std::time::Duration::from_millis(50));
+            }
+        });
+
+        Self { tx, stop }
+    }
+
+    fn push(&self, pcm: Vec<u8>) {
+        if !self.stop.load(Ordering::Acquire) {
+            let _ = self.tx.try_send(pcm);
+        }
+    }
+
+    fn stop(&self) {
+        self.stop.store(true, Ordering::Release);
+    }
+}
+
+impl Drop for WasapiAudioPlayer {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn start_wasapi_loopback_capture(stop: Arc<AtomicBool>, node: Arc<Node>, peer: DeviceId) {
+    let rt = tokio::runtime::Handle::current();
+    #[cfg(target_os = "windows")]
+    std::thread::spawn(move || {
+        use windows::Win32::Media::Audio::{
+            AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, IAudioCaptureClient,
+            IAudioClient, IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender,
+        };
+        use windows::Win32::System::Com::{
+            CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        };
+
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let Ok(enumerator): Result<IMMDeviceEnumerator, _> =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return;
+            };
+            let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
+                return;
+            };
+            let Ok(client) = device.Activate::<IAudioClient>(CLSCTX_ALL, None) else {
+                return;
+            };
+            let Ok(fmt_ptr) = client.GetMixFormat() else {
+                return;
+            };
+            let wfx = *fmt_ptr;
+            let sample_rate = wfx.nSamplesPerSec;
+            let channels = (wfx.nChannels as u8).clamp(1, 2);
+            let bits = wfx.wBitsPerSample;
+            let tag = wfx.wFormatTag;
+            let is_float = tag == 3 || (tag == 0xFFFE && bits == 32);
+            let init_res = client.Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                AUDCLNT_STREAMFLAGS_LOOPBACK,
+                400_000,
+                0,
+                fmt_ptr,
+                None,
+            );
+            CoTaskMemFree(Some(fmt_ptr.cast()));
+            if init_res.is_err() {
+                return;
+            }
+            let Ok(capture) = client.GetService::<IAudioCaptureClient>() else {
+                return;
+            };
+            if client.Start().is_err() {
+                return;
+            }
+
+            let src_channels = usize::from(wfx.nChannels.max(1));
+            let dst_channels = usize::from(channels);
+            let bytes_per_sample = usize::from((bits / 8).max(1));
+            let mut accum: Vec<u8> = Vec::with_capacity(1920);
+            let chunk_target = 960usize;
+
+            while !stop.load(Ordering::Acquire) {
+                let Ok(packet_frames) = capture.GetNextPacketSize() else {
+                    break;
+                };
+                if packet_frames == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(8));
+                    continue;
+                }
+                let mut data_ptr: *mut u8 = std::ptr::null_mut();
+                let mut num_frames: u32 = 0;
+                let mut flags: u32 = 0;
+                if capture
+                    .GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
+                    .is_err()
+                {
+                    break;
+                }
+                if num_frames > 0 && !data_ptr.is_null() {
+                    let silent = (flags & 0x2) != 0; // AUDCLNT_BUFFERFLAGS_SILENT
+                    let total_src_bytes = (num_frames as usize) * src_channels * bytes_per_sample;
+                    let slice = std::slice::from_raw_parts(data_ptr, total_src_bytes);
+                    for frame_idx in 0..(num_frames as usize) {
+                        for ch in 0..dst_channels {
+                            let sample_i16: i16 = if silent {
+                                0
+                            } else {
+                                let off = (frame_idx * src_channels + ch) * bytes_per_sample;
+                                if is_float && off + 4 <= slice.len() {
+                                    let f = f32::from_le_bytes([
+                                        slice[off],
+                                        slice[off + 1],
+                                        slice[off + 2],
+                                        slice[off + 3],
+                                    ]);
+                                    (f.clamp(-1.0, 1.0) * 32767.0) as i16
+                                } else if bits == 16 && off + 2 <= slice.len() {
+                                    i16::from_le_bytes([slice[off], slice[off + 1]])
+                                } else {
+                                    0
+                                }
+                            };
+                            accum.extend_from_slice(&sample_i16.to_le_bytes());
+                        }
+                        if accum.len() >= chunk_target {
+                            let chunk = std::mem::replace(&mut accum, Vec::with_capacity(1920));
+                            let node_c = Arc::clone(&node);
+                            rt.spawn(async move {
+                                let _ = node_c.send_pc_audio_pcm(&peer, sample_rate, channels, chunk).await;
+                            });
+                        }
+                    }
+                }
+                let _ = capture.ReleaseBuffer(num_frames);
+            }
+            let _ = client.Stop();
+        }
+    });
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (stop, node, peer, rt);
+}
+
+fn start_wasapi_mic_capture(stop: Arc<AtomicBool>, stream: bifrost_core::MirrorStream) {
+    #[cfg(target_os = "windows")]
+    std::thread::spawn(move || {
+        use windows::Win32::Media::Audio::{
+            AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+            AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, IAudioCaptureClient, IAudioClient,
+            IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, eCapture, eCommunications,
+        };
+        use windows::Win32::System::Com::{
+            CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        };
+
+        let cfg = MirrorAudioConfig {
+            codec: "pcm_s16le".into(),
+            rate: 16_000,
+            channels: 1,
+        };
+        if matches!(stream.send(PacketKind::Config, 0, cfg.to_cbor()), MirrorSend::Closed) {
+            return;
+        }
+
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let Ok(enumerator): Result<IMMDeviceEnumerator, _> =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+            else {
+                return;
+            };
+            let Ok(device) = enumerator.GetDefaultAudioEndpoint(eCapture, eCommunications) else {
+                return;
+            };
+            let Ok(client) = device.Activate::<IAudioClient>(CLSCTX_ALL, None) else {
+                return;
+            };
+            let wfx = WAVEFORMATEX {
+                wFormatTag: 1,
+                nChannels: 1,
+                nSamplesPerSec: 16_000,
+                nAvgBytesPerSec: 32_000,
+                nBlockAlign: 2,
+                wBitsPerSample: 16,
+                cbSize: 0,
+            };
+            let flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            if client
+                .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 400_000, 0, &wfx, None)
+                .is_err()
+            {
+                return;
+            }
+            let Ok(capture) = client.GetService::<IAudioCaptureClient>() else {
+                return;
+            };
+            if client.Start().is_err() {
+                return;
+            }
+            let start_inst = std::time::Instant::now();
+            while !stop.load(Ordering::Acquire) && !stream.is_closed() {
+                let Ok(packet_frames) = capture.GetNextPacketSize() else {
+                    break;
+                };
+                if packet_frames == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    continue;
+                }
+                let mut data_ptr: *mut u8 = std::ptr::null_mut();
+                let mut num_frames: u32 = 0;
+                let mut flags: u32 = 0;
+                if capture
+                    .GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
+                    .is_err()
+                {
+                    break;
+                }
+                if num_frames > 0 && !data_ptr.is_null() {
+                    let bytes_len = (num_frames as usize) * 2;
+                    let pcm = if (flags & 0x2) != 0 {
+                        vec![0u8; bytes_len]
+                    } else {
+                        std::slice::from_raw_parts(data_ptr, bytes_len).to_vec()
+                    };
+                    let ts = start_inst.elapsed().as_micros() as u64;
+                    if matches!(stream.send(PacketKind::Frame, ts, pcm), MirrorSend::Closed) {
+                        let _ = capture.ReleaseBuffer(num_frames);
+                        break;
+                    }
+                }
+                let _ = capture.ReleaseBuffer(num_frames);
+            }
+            let _ = client.Stop();
+            stream.close();
+        }
+    });
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (stop, stream);
+}
+
+#[cfg(target_os = "windows")]
+fn primary_display_size() -> (u32, u32) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    unsafe {
+        let w = GetSystemMetrics(SM_CXSCREEN).max(1) as u32;
+        let h = GetSystemMetrics(SM_CYSCREEN).max(1) as u32;
+        (w, h)
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn primary_display_size() -> (u32, u32) {
+    (1920, 1080)
+}
+
+#[cfg(target_os = "windows")]
+fn capture_primary_screen_bgra() -> Option<(u32, u32, Vec<u8>)> {
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC,
+        DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HGDIOBJ, ReleaseDC, SRCCOPY,
+        SelectObject,
+    };
+
+    let (w, h) = primary_display_size();
+    unsafe {
+        let hdc_screen = GetDC(None);
+        if hdc_screen.is_invalid() {
+            return None;
+        }
+        let hdc_mem = CreateCompatibleDC(Some(hdc_screen));
+        if hdc_mem.is_invalid() {
+            ReleaseDC(None, hdc_screen);
+            return None;
+        }
+        let hbmp = CreateCompatibleBitmap(hdc_screen, w as i32, h as i32);
+        if hbmp.is_invalid() {
+            let _ = DeleteDC(hdc_mem);
+            ReleaseDC(None, hdc_screen);
+            return None;
+        }
+        let old = SelectObject(hdc_mem, HGDIOBJ(hbmp.0));
+        let blt_ok = BitBlt(
+            hdc_mem,
+            0,
+            0,
+            w as i32,
+            h as i32,
+            Some(hdc_screen),
+            0,
+            0,
+            SRCCOPY,
+        )
+        .is_ok();
+        let mut buf = vec![0u8; (w as usize) * (h as usize) * 4];
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w as i32,
+                biHeight: -(h as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let scanlines = if blt_ok {
+            GetDIBits(
+                hdc_mem,
+                hbmp,
+                0,
+                h,
+                Some(buf.as_mut_ptr().cast()),
+                &mut bmi,
+                DIB_RGB_COLORS,
+            )
+        } else {
+            0
+        };
+        SelectObject(hdc_mem, old);
+        let _ = DeleteObject(HGDIOBJ(hbmp.0));
+        let _ = DeleteDC(hdc_mem);
+        ReleaseDC(None, hdc_screen);
+        if scanlines > 0 {
+            Some((w, h, buf))
+        } else {
+            None
+        }
+    }
+}
+
+fn start_pc_mirror_capture_task(
+    app: AppHandle,
+    state: BifrostState,
+    node: Arc<Node>,
+    peer: DeviceId,
+) {
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = locked.pc_mirror_stop.take() {
+            prev.store(true, Ordering::Release);
+        }
+        locked.pc_mirror_stop = Some(Arc::clone(&stop));
+        locked.pc_mirror_peer = Some(peer);
+    }
+    node.set_pc_mirror_session_allowed(peer, true);
+    let _ = app.emit(
+        "pc-mirror-state",
+        serde_json::json!({ "active": true, "deviceId": peer.to_string() }),
+    );
+
+    tauri::async_runtime::spawn(async move {
+        let stream = match node.mirror_open(peer).await {
+            Ok(s) => s,
+            Err(e) => {
+                let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                locked.pc_mirror_stop = None;
+                locked.pc_mirror_peer = None;
+                let _ = app.emit(
+                    "pc-mirror-state",
+                    serde_json::json!({ "active": false, "error": e.to_string() }),
+                );
+                return;
+            }
+        };
+
+        let (w, h) = primary_display_size();
+        let cfg = MirrorConfig {
+            codec: MIRROR_H264.into(),
+            width: w,
+            height: h,
+            session: 0,
+        };
+        let _ = stream.send(PacketKind::Config, 0, cfg.to_cbor());
+
+        let stop_thread = Arc::clone(&stop);
+        let _ = tokio::task::spawn_blocking(move || {
+            let start_inst = std::time::Instant::now();
+            while !stop_thread.load(Ordering::Acquire) && !stream.is_closed() {
+                #[cfg(target_os = "windows")]
+                if let Some((_fw, _fh, bgra)) = capture_primary_screen_bgra() {
+                    let ts = start_inst.elapsed().as_micros() as u64;
+                    if matches!(stream.send(PacketKind::Frame, ts, bgra), MirrorSend::Closed) {
+                        break;
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(33));
+            }
+            stream.close();
+        })
+        .await;
+
+        node.set_pc_mirror_session_allowed(peer, false);
+        {
+            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if locked.pc_mirror_peer == Some(peer) {
+                locked.pc_mirror_stop = None;
+                locked.pc_mirror_peer = None;
+            }
+        }
+        let _ = app.emit(
+            "pc-mirror-state",
+            serde_json::json!({ "active": false, "deviceId": peer.to_string() }),
+        );
+    });
+}
+
+struct TauriCallAudioSink {
+    app: AppHandle,
+    state: BifrostState,
+    peer: DeviceId,
+}
+
+impl MicSink for TauriCallAudioSink {
+    fn config(&self, config: MirrorAudioConfig) {
+        let player = Arc::new(WasapiAudioPlayer::start(config.rate, config.channels));
+        let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = locked.call_audio_player.replace(player) {
+            prev.stop();
+        }
+    }
+
+    fn audio(&self, _time_us: u64, data: Vec<u8>) {
+        let player = self
+            .state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .call_audio_player
+            .clone();
+        if let Some(p) = player {
+            p.push(data);
+        }
+    }
+
+    fn ended(&self) {
+        {
+            let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(prev) = locked.call_audio_player.take() {
+                prev.stop();
+            }
+            if let Some(stop) = locked.call_audio_uplink_stop.take() {
+                stop.store(true, Ordering::Release);
+            }
+            if locked.call_audio_peer == Some(self.peer) {
+                locked.call_audio_enabled = false;
+                locked.call_audio_peer = None;
+            }
+        }
+        let _ = self.app.emit(
+            "phone-call-audio-state",
+            serde_json::json!({ "enabled": false, "deviceId": self.peer.to_string() }),
+        );
+    }
+}
+
+struct TauriMicSink {
+    app: AppHandle,
+    state: BifrostState,
+    peer: DeviceId,
+}
+
+impl MicSink for TauriMicSink {
+    fn config(&self, config: MirrorAudioConfig) {
+        let player = Arc::new(WasapiAudioPlayer::start(config.rate, config.channels));
+        let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = locked.mic_player.replace(player) {
+            prev.stop();
+        }
+        locked.mic_peer = Some(self.peer);
+    }
+
+    fn audio(&self, _time_us: u64, data: Vec<u8>) {
+        let player = self
+            .state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .mic_player
+            .clone();
+        if let Some(p) = player {
+            p.push(data);
+        }
+    }
+
+    fn ended(&self) {
+        {
+            let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(prev) = locked.mic_player.take() {
+                prev.stop();
+            }
+            if locked.mic_peer == Some(self.peer) {
+                locked.mic_peer = None;
+            }
+        }
+        let _ = self.app.emit(
+            "phone-mic-state",
+            serde_json::json!({ "active": false, "deviceId": self.peer.to_string() }),
+        );
+    }
+}
+
+struct TauriWebcamSink {
+    app: AppHandle,
+    state: BifrostState,
+    peer: DeviceId,
+}
+
+impl WebcamSink for TauriWebcamSink {
+    fn config(&self, config: WebcamConfig) {
+        let dto = WebcamConfigDto {
+            codec: config.codec,
+            width: config.width,
+            height: config.height,
+            camera: config.camera,
+            fps: config.fps,
+        };
+        {
+            let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            locked.webcam_peer = Some(self.peer);
+            locked.webcam_config = Some(dto.clone());
+        }
+        let _ = self.app.emit("phone-webcam-config", &dto);
+    }
+
+    fn packet(&self, keyframe: bool, time_us: u64, data: Vec<u8>) {
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&data);
+        let _ = self.app.emit(
+            "phone-webcam-frame",
+            serde_json::json!({
+                "deviceId": self.peer.to_string(),
+                "keyframe": keyframe,
+                "timeUs": time_us,
+                "data": b64,
+            }),
+        );
+    }
+
+    fn ended(&self) {
+        {
+            let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if locked.webcam_peer == Some(self.peer) {
+                locked.webcam_peer = None;
+                locked.webcam_config = None;
+            }
+        }
+        let _ = self.app.emit(
+            "phone-webcam-ended",
+            serde_json::json!({ "deviceId": self.peer.to_string() }),
+        );
+    }
+}
+
 struct TauriMirrorSink {
     app: AppHandle,
     peer: DeviceId,
@@ -362,9 +1124,40 @@ impl MirrorSink for TauriMirrorSink {
                 locked.mirror_config = None;
                 locked.mirror_last_keyframe = None;
             }
+            if let Some(player) = locked.mirror_audio_player.take() {
+                player.stop();
+            }
         }
         let _ = self.app.emit_to("mirror", "mirror-ended", ());
         let _ = self.app.emit("bifrost-state", self.state.snapshot());
+    }
+
+    fn audio_config(&self, config: MirrorAudioConfig) {
+        let player = Arc::new(WasapiAudioPlayer::start(config.rate, config.channels));
+        let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = locked.mirror_audio_player.replace(player) {
+            prev.stop();
+        }
+    }
+
+    fn audio(&self, _time_us: u64, data: Vec<u8>) {
+        let player = self
+            .state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .mirror_audio_player
+            .clone();
+        if let Some(p) = player {
+            p.push(data);
+        }
+    }
+
+    fn audio_ended(&self) {
+        let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(player) = locked.mirror_audio_player.take() {
+            player.stop();
+        }
     }
 }
 
@@ -535,6 +1328,61 @@ impl Platform for BifrostPlatform {
             state: self.state.clone(),
         }))
     }
+
+    fn mirror_displays(&self) -> Vec<MirrorDisplay> {
+        let (width, height) = primary_display_size();
+        vec![MirrorDisplay {
+            id: 0,
+            width,
+            height,
+            primary: true,
+        }]
+    }
+
+    fn mirror_requested(&self, peer: &DeviceId, _options: &MirrorStart) -> Result<(), String> {
+        let node = self.state.node_or_err()?;
+        start_pc_mirror_capture_task(self.app.clone(), self.state.clone(), node, *peer);
+        Ok(())
+    }
+
+    fn mirror_stop_requested(&self, peer: &DeviceId, _session: u32) {
+        let mut locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if locked.pc_mirror_peer == Some(*peer)
+            && let Some(stop) = locked.pc_mirror_stop.take()
+        {
+            stop.store(true, Ordering::Release);
+            locked.pc_mirror_peer = None;
+        }
+    }
+
+    fn call_audio_sink(&self, peer: &DeviceId) -> Option<Arc<dyn MicSink>> {
+        let locked = self.state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if locked.call_audio_enabled && locked.call_audio_peer == Some(*peer) {
+            Some(Arc::new(TauriCallAudioSink {
+                app: self.app.clone(),
+                state: self.state.clone(),
+                peer: *peer,
+            }))
+        } else {
+            None
+        }
+    }
+
+    fn webcam_sink(&self, peer: &DeviceId) -> Option<Arc<dyn WebcamSink>> {
+        Some(Arc::new(TauriWebcamSink {
+            app: self.app.clone(),
+            state: self.state.clone(),
+            peer: *peer,
+        }))
+    }
+
+    fn mic_sink(&self, peer: &DeviceId) -> Option<Arc<dyn MicSink>> {
+        Some(Arc::new(TauriMicSink {
+            app: self.app.clone(),
+            state: self.state.clone(),
+            peer: *peer,
+        }))
+    }
 }
 
 fn stop_mirror_on_window_close(app: &AppHandle) {
@@ -546,9 +1394,7 @@ fn stop_mirror_on_window_close(app: &AppHandle) {
         locked.mirror_last_keyframe = None;
         (locked.node.clone(), peer)
     };
-    if peer.is_some() {
-        let _ = app.emit("bifrost-state", state.snapshot());
-    }
+    let _ = app.emit("bifrost-state", state.snapshot());
     if let (Some(node), Some(peer)) = (node, peer) {
         tauri::async_runtime::spawn(async move {
             node.mirror_stop(peer, 0).await;
@@ -624,6 +1470,11 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
             "notify.mirror",
             "desktop.notify",
             "calls.handle",
+            CALLS_CONTROL,
+            CALLS_DIAL,
+            CALLS_LOG,
+            CALLS_AUDIO,
+            CONTACTS_READ,
             "media.remote",
             "toggles.show",
             "links.open",
@@ -631,6 +1482,12 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
             DECK_ACTIONS,
             INPUT_INJECT,
             MIRROR_VIEW,
+            MIRROR_LISTEN,
+            MIRROR_CAPTURE,
+            MIRROR_VIRTUAL_DISPLAY,
+            MIC_LISTEN,
+            WEBCAM_VIRTUAL,
+            CAMERA_CONTINUITY,
             "pc.power",
             PC_HIBERNATE,
             PC_RESTART,
@@ -777,15 +1634,83 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
                 since: call.since,
                 media_auto_paused,
             };
+            let mut stopped_call_audio = false;
             {
                 let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
                 if call.state == "ended" {
                     locked.active_call = None;
+                    if locked.call_audio_enabled && locked.call_audio_peer == Some(device) {
+                        locked.call_audio_enabled = false;
+                        locked.call_audio_peer = None;
+                        if let Some(p) = locked.call_audio_player.take() {
+                            p.stop();
+                        }
+                        if let Some(s) = locked.call_audio_uplink_stop.take() {
+                            s.store(true, Ordering::Release);
+                        }
+                        stopped_call_audio = true;
+                    }
                 } else {
                     locked.active_call = Some(dto.clone());
                 }
             }
+            if stopped_call_audio {
+                let _ = app.emit(
+                    "phone-call-audio-state",
+                    serde_json::json!({ "enabled": false, "deviceId": device.to_string() }),
+                );
+            }
             let _ = app.emit("phone-call-changed", &dto);
+        }
+        NodeEvent::CallLogChanged { device } => {
+            if let Some(node) = state.node() {
+                let app_c = app.clone();
+                let state_c = state.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Ok(entries) = node.call_log(device, None, 100).await {
+                        let dtos: Vec<CallLogEntryDto> =
+                            entries.into_iter().map(call_log_to_dto).collect();
+                        state_c
+                            .inner
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .call_logs_cache
+                            .insert(device, dtos.clone());
+                        let _ = app_c.emit(
+                            "phone-call-logs-updated",
+                            serde_json::json!({
+                                "deviceId": device.to_string(),
+                                "entries": dtos,
+                            }),
+                        );
+                    }
+                });
+            }
+        }
+        NodeEvent::ContactsChanged { device } => {
+            if let Some(node) = state.node() {
+                let app_c = app.clone();
+                let state_c = state.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Ok(items) = node.contacts(device, None, 0, 200).await {
+                        let dtos: Vec<ContactDto> =
+                            items.into_iter().map(contact_to_dto).collect();
+                        state_c
+                            .inner
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .contacts_cache
+                            .insert(device, dtos.clone());
+                        let _ = app_c.emit(
+                            "phone-contacts-updated",
+                            serde_json::json!({
+                                "deviceId": device.to_string(),
+                                "contacts": dtos,
+                            }),
+                        );
+                    }
+                });
+            }
         }
         NodeEvent::Pairing(pe) => {
             let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -830,11 +1755,20 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
             let _ = app.emit("clipboard-updated", ());
         }
         NodeEvent::Mirroring { device, on, .. } => {
-            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
-            if on {
-                locked.mirror_peer = Some(device);
-            } else if locked.mirror_peer == Some(device) {
-                locked.mirror_peer = None;
+            let mut ended_current = false;
+            {
+                let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                if on {
+                    locked.mirror_peer = Some(device);
+                } else if locked.mirror_peer == Some(device) {
+                    locked.mirror_peer = None;
+                    locked.mirror_config = None;
+                    locked.mirror_last_keyframe = None;
+                    ended_current = true;
+                }
+            }
+            if ended_current {
+                let _ = app.emit_to("mirror", "mirror-ended", ());
             }
         }
         NodeEvent::Transfer(t) => {
@@ -855,6 +1789,109 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
             let _ = app.emit(
                 "remote-input-requested",
                 serde_json::json!({ "deviceId": device.to_string() }),
+            );
+        }
+        NodeEvent::PcMirrorRequested { device, options } => {
+            let _ = app.emit(
+                "pc-mirror-requested",
+                serde_json::json!({
+                    "deviceId": device.to_string(),
+                    "fps": options.fps,
+                    "maxSize": options.max_size,
+                }),
+            );
+        }
+        NodeEvent::Webcam { device, on } => {
+            {
+                let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                if on {
+                    locked.webcam_peer = Some(device);
+                } else if locked.webcam_peer == Some(device) {
+                    locked.webcam_peer = None;
+                    locked.webcam_config = None;
+                }
+            }
+            let _ = app.emit(
+                "phone-webcam-state",
+                serde_json::json!({ "active": on, "deviceId": device.to_string() }),
+            );
+        }
+        NodeEvent::Mic { device, on } => {
+            {
+                let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+                if on {
+                    locked.mic_peer = Some(device);
+                } else if locked.mic_peer == Some(device) {
+                    locked.mic_peer = None;
+                    if let Some(p) = locked.mic_player.take() {
+                        p.stop();
+                    }
+                }
+            }
+            let _ = app.emit(
+                "phone-mic-state",
+                serde_json::json!({ "active": on, "deviceId": device.to_string() }),
+            );
+        }
+        NodeEvent::CameraCaptureReceived {
+            device,
+            request_id,
+            mode,
+            file_name,
+            mime,
+            width,
+            height,
+            data,
+            saved_path,
+        } => {
+            let final_path = if let Some(p) = saved_path.filter(|p| p.exists()) {
+                p
+            } else {
+                let dir = crate::win_share_shelf::downloads_dir();
+                let clean = safe_file_name(&file_name);
+                let mut candidate = dir.join(&clean);
+                if candidate.exists() {
+                    let ts = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0);
+                    candidate = dir.join(format!("{ts}_{clean}"));
+                }
+                if std::fs::write(&candidate, &data).is_ok() {
+                    candidate
+                } else {
+                    candidate
+                }
+            };
+            let path_str = final_path.to_string_lossy().into_owned();
+            if final_path.exists() {
+                crate::win_share_shelf::add_paths_internal(vec![path_str.clone()]);
+                let _ = app.emit("shelf-updated", ());
+            }
+            let dto = DocScanReceivedDto {
+                device_id: device.to_string(),
+                request_id,
+                mode: mode.as_str().to_string(),
+                file_name,
+                mime,
+                width,
+                height,
+                path: path_str,
+            };
+            let _ = app.emit("phone-doc-scan-received", &dto);
+        }
+        NodeEvent::CameraCaptureCancelled {
+            device,
+            request_id,
+            reason,
+        } => {
+            let _ = app.emit(
+                "phone-doc-scan-cancelled",
+                serde_json::json!({
+                    "deviceId": device.to_string(),
+                    "requestId": request_id,
+                    "reason": reason,
+                }),
             );
         }
         NodeEvent::DeviceAdded(_)
@@ -1145,12 +2182,14 @@ pub async fn bifrost_start_mirror(
 ) -> Result<(), String> {
     let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
-    {
+    let generation = {
         let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        locked.mirror_generation = locked.mirror_generation.wrapping_add(1);
         locked.mirror_peer = Some(peer);
         locked.mirror_config = None;
         locked.mirror_last_keyframe = None;
-    }
+        locked.mirror_generation
+    };
     open_or_focus_mirror_window(&app, peer);
     let opts = MirrorStart {
         max_size: 1280,
@@ -1168,7 +2207,7 @@ pub async fn bifrost_start_mirror(
     if let Err(e) = node.mirror_start(peer, opts).await {
         {
             let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
-            if locked.mirror_peer == Some(peer) {
+            if locked.mirror_peer == Some(peer) && locked.mirror_generation == generation {
                 locked.mirror_peer = None;
                 locked.mirror_config = None;
                 locked.mirror_last_keyframe = None;
@@ -1181,6 +2220,31 @@ pub async fn bifrost_start_mirror(
         return Err(e.to_string());
     }
     let _ = app.emit("bifrost-state", state.snapshot());
+    let app_guard = app.clone();
+    let state_guard = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        let timed_out = {
+            let mut locked = state_guard.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if locked.mirror_generation == generation
+                && locked.mirror_peer == Some(peer)
+                && locked.mirror_config.is_none()
+            {
+                locked.mirror_peer = None;
+                locked.mirror_config = None;
+                locked.mirror_last_keyframe = None;
+                true
+            } else {
+                false
+            }
+        };
+        if timed_out {
+            if let Some(w) = app_guard.get_webview_window("mirror") {
+                let _ = w.close();
+            }
+            let _ = app_guard.emit("bifrost-state", state_guard.snapshot());
+        }
+    });
     Ok(())
 }
 
@@ -1190,16 +2254,22 @@ pub async fn bifrost_stop_mirror(
     state: tauri::State<'_, BifrostState>,
     device_id: String,
 ) -> Result<(), String> {
-    let node = state.node_or_err()?;
     let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
-    node.mirror_stop(peer, 0).await;
-    {
+    let node = {
         let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
         locked.mirror_peer = None;
         locked.mirror_config = None;
         locked.mirror_last_keyframe = None;
+        locked.node.clone()
+    };
+    let _ = app.emit_to("mirror", "mirror-ended", ());
+    if let Some(w) = app.get_webview_window("mirror") {
+        let _ = w.close();
     }
     let _ = app.emit("bifrost-state", state.snapshot());
+    if let Some(node) = node {
+        node.mirror_stop(peer, 0).await;
+    }
     Ok(())
 }
 
@@ -1264,6 +2334,52 @@ pub async fn bifrost_mirror_rotate(
     node.mirror_rotate(peer, landscape)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn bifrost_mirror_keyframe(
+    state: tauri::State<'_, BifrostState>,
+    device_id: String,
+) -> Result<(), String> {
+    let node = state.node_or_err()?;
+    let peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
+    node.mirror_keyframe(peer, 0).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn bifrost_reconnect_peer(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: String,
+) -> Result<(), String> {
+    let node = state.node_or_err()?;
+    let _peer: DeviceId = device_id.parse().map_err(|_| "Invalid device ID".to_string())?;
+    node.set_discovery_fast(true);
+    node.refresh().await;
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        for dev in node.discovered_devices() {
+            locked.discovered.insert(dev.id, dev);
+        }
+    }
+    let _ = app.emit("bifrost-state", state.snapshot());
+    let node_for_reset = Arc::clone(&node);
+    let state_for_reset = state.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        let pairing_active = state_for_reset
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pairing
+            .as_ref()
+            .is_some_and(|p| p.active);
+        if !pairing_active {
+            node_for_reset.set_discovery_fast(false);
+        }
+    });
+    Ok(())
 }
 
 fn transfer_to_json(t: &Transfer) -> serde_json::Value {
@@ -1384,6 +2500,561 @@ pub async fn bifrost_set_remote_input(
         .map_err(|e| e.to_string())?;
     let _ = app.emit("bifrost-state", state.snapshot());
     Ok(())
+}
+
+fn contact_to_dto(c: Contact) -> ContactDto {
+    ContactDto {
+        id: c.id,
+        name: c.name,
+        numbers: c
+            .numbers
+            .into_iter()
+            .map(|n| ContactNumberDto {
+                number: n.number,
+                label: n.label,
+            })
+            .collect(),
+        starred: c.starred,
+        photo_base64: c
+            .photo
+            .map(|bytes| base64::engine::general_purpose::STANDARD.encode(&bytes)),
+    }
+}
+
+fn call_log_to_dto(e: CallLogEntry) -> CallLogEntryDto {
+    CallLogEntryDto {
+        id: e.id,
+        number: e.number,
+        name: e.name,
+        direction: e.direction,
+        date: e.date,
+        duration: e.duration,
+        photo_base64: e
+            .photo
+            .map(|bytes| base64::engine::general_purpose::STANDARD.encode(&bytes)),
+    }
+}
+
+fn phone_app_to_dto(a: PhoneApp) -> PhoneAppWindowDto {
+    PhoneAppWindowDto {
+        pkg: a.pkg,
+        label: a.label,
+        icon_base64: a
+            .icon
+            .map(|bytes| base64::engine::general_purpose::STANDARD.encode(&bytes)),
+    }
+}
+
+fn resolve_call_target(
+    state: &BifrostState,
+    device_id: Option<String>,
+    call_id: Option<String>,
+) -> Result<(Arc<Node>, DeviceId, String), String> {
+    let node = state.node_or_err()?;
+    if let (Some(did), Some(cid)) = (device_id.as_deref(), call_id.as_deref())
+        && !did.trim().is_empty()
+        && !cid.trim().is_empty()
+    {
+        let peer: DeviceId = did.trim().parse().map_err(|_| "Invalid device ID".to_string())?;
+        return Ok((node, peer, cid.to_string()));
+    }
+    if let Some((peer, cid)) = state.active_call_target() {
+        return Ok((node, peer, cid));
+    }
+    Err("No active phone call".to_string())
+}
+
+#[tauri::command]
+pub async fn get_phone_contacts(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    query: Option<String>,
+    offset: Option<u32>,
+    limit: Option<u32>,
+) -> Result<Vec<ContactDto>, String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let off = offset.unwrap_or(0);
+    let lim = limit.unwrap_or(200);
+    let is_full_head = query.as_deref().map(str::trim).unwrap_or("").is_empty() && off == 0;
+    let items = node
+        .contacts(peer, query, off, lim)
+        .await
+        .map_err(|e| e.to_string())?;
+    let dtos: Vec<ContactDto> = items.into_iter().map(contact_to_dto).collect();
+    if is_full_head {
+        state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contacts_cache
+            .insert(peer, dtos.clone());
+        let _ = app.emit(
+            "phone-contacts-updated",
+            serde_json::json!({ "deviceId": peer.to_string(), "contacts": dtos }),
+        );
+    }
+    Ok(dtos)
+}
+
+#[tauri::command]
+pub async fn get_phone_call_logs(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    before: Option<i64>,
+    limit: Option<u32>,
+) -> Result<Vec<CallLogEntryDto>, String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let lim = limit.unwrap_or(100);
+    let entries = node
+        .call_log(peer, before, lim)
+        .await
+        .map_err(|e| e.to_string())?;
+    let dtos: Vec<CallLogEntryDto> = entries.into_iter().map(call_log_to_dto).collect();
+    if before.is_none() {
+        state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .call_logs_cache
+            .insert(peer, dtos.clone());
+        let _ = app.emit(
+            "phone-call-logs-updated",
+            serde_json::json!({ "deviceId": peer.to_string(), "entries": dtos }),
+        );
+    }
+    Ok(dtos)
+}
+
+#[tauri::command]
+pub async fn dial_phone_number(
+    state: tauri::State<'_, BifrostState>,
+    number: String,
+    device_id: Option<String>,
+    sim: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    node.call_dial(peer, number, sim)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn answer_phone_call(
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    call_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer, cid) = resolve_call_target(&state, device_id, call_id)?;
+    node.call_command(peer, cid, CallCommand::Answer)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn reject_phone_call(
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    call_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer, cid) = resolve_call_target(&state, device_id, call_id)?;
+    node.call_command(peer, cid, CallCommand::Decline)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn end_phone_call(
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    call_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer, cid) = resolve_call_target(&state, device_id, call_id)?;
+    node.call_command(peer, cid, CallCommand::Decline)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn set_call_audio_on_pc(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    enabled: bool,
+    device_id: Option<String>,
+    call_id: Option<String>,
+) -> Result<bool, String> {
+    if enabled {
+        let (node, peer, cid) = resolve_call_target(&state, device_id, call_id)?;
+        {
+            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            locked.call_audio_enabled = true;
+            locked.call_audio_peer = Some(peer);
+            if let Some(prev) = locked.call_audio_uplink_stop.take() {
+                prev.store(true, Ordering::Release);
+            }
+        }
+        if let Err(e) = node.call_audio_start(peer, cid).await {
+            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            locked.call_audio_enabled = false;
+            locked.call_audio_peer = None;
+            let _ = app.emit(
+                "phone-call-audio-state",
+                serde_json::json!({ "enabled": false, "deviceId": peer.to_string() }),
+            );
+            return Err(e.to_string());
+        }
+        if let Ok(uplink_stream) = node.call_audio_open(peer, true).await {
+            let stop = Arc::new(AtomicBool::new(false));
+            state
+                .inner
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .call_audio_uplink_stop = Some(Arc::clone(&stop));
+            start_wasapi_mic_capture(stop, uplink_stream);
+        }
+        let _ = app.emit(
+            "phone-call-audio-state",
+            serde_json::json!({ "enabled": true, "deviceId": peer.to_string() }),
+        );
+        Ok(true)
+    } else {
+        let (node, peer_opt) = {
+            let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+            locked.call_audio_enabled = false;
+            let peer_opt = locked.call_audio_peer.take();
+            if let Some(p) = locked.call_audio_player.take() {
+                p.stop();
+            }
+            if let Some(s) = locked.call_audio_uplink_stop.take() {
+                s.store(true, Ordering::Release);
+            }
+            (locked.node.clone(), peer_opt)
+        };
+        let target_peer = peer_opt.or_else(|| {
+            device_id
+                .as_deref()
+                .and_then(|s| s.trim().parse::<DeviceId>().ok())
+        });
+        if let (Some(node), Some(peer)) = (node, target_peer) {
+            node.call_audio_stop(peer).await;
+        }
+        let _ = app.emit(
+            "phone-call-audio-state",
+            serde_json::json!({
+                "enabled": false,
+                "deviceId": target_peer.map(|p| p.to_string()),
+            }),
+        );
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+pub async fn list_phone_app_windows(
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<Vec<PhoneAppWindowDto>, String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let apps = node.mirror_apps(peer).await.map_err(|e| e.to_string())?;
+    let dtos: Vec<PhoneAppWindowDto> = apps.into_iter().map(phone_app_to_dto).collect();
+    state
+        .inner
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .app_windows_cache
+        .insert(peer, dtos.clone());
+    Ok(dtos)
+}
+
+#[tauri::command]
+pub async fn start_app_window_mirror(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    package_name: String,
+    with_audio: bool,
+    device_id: Option<String>,
+) -> Result<u32, String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let session = {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        locked.next_app_mirror_session = locked.next_app_mirror_session.saturating_add(1).max(1);
+        let s = locked.next_app_mirror_session;
+        locked.app_mirror_sessions.insert(s, (peer, package_name.clone()));
+        locked.mirror_peer = Some(peer);
+        locked.mirror_config = None;
+        locked.mirror_last_keyframe = None;
+        s
+    };
+    open_or_focus_mirror_window(&app, peer);
+    let opts = MirrorStart {
+        max_size: 1280,
+        fps: 60,
+        bitrate: 8_000_000,
+        audio: with_audio,
+        session,
+        app: Some(package_name),
+        stay_awake: false,
+        screen_off: false,
+        watch: None,
+        sound_only: false,
+        display: None,
+    };
+    if let Err(e) = node.mirror_start(peer, opts).await {
+        state
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .app_mirror_sessions
+            .remove(&session);
+        return Err(e.to_string());
+    }
+    let _ = app.emit("bifrost-state", state.snapshot());
+    Ok(session)
+}
+
+#[tauri::command]
+pub async fn stop_app_window_mirror(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    session: Option<u32>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let session_id = {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(p) = locked.mirror_audio_player.take() {
+            p.stop();
+        }
+        if let Some(s) = session {
+            locked.app_mirror_sessions.remove(&s);
+            s
+        } else if let Some((&s, _)) = locked
+            .app_mirror_sessions
+            .iter()
+            .find(|(_, (p, _))| *p == peer)
+        {
+            locked.app_mirror_sessions.remove(&s);
+            s
+        } else {
+            1
+        }
+    };
+    node.mirror_stop(peer, session_id).await;
+    let _ = app.emit("bifrost-state", state.snapshot());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_pc_mirror_to_phone(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    start_pc_mirror_capture_task(app, state.inner().clone(), node, peer);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_pc_mirror_to_phone(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer_opt) = {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(stop) = locked.pc_mirror_stop.take() {
+            stop.store(true, Ordering::Release);
+        }
+        let peer_opt = locked.pc_mirror_peer.take();
+        (locked.node.clone(), peer_opt)
+    };
+    let target_peer = peer_opt.or_else(|| {
+        device_id
+            .as_deref()
+            .and_then(|s| s.trim().parse::<DeviceId>().ok())
+    });
+    if let (Some(node), Some(peer)) = (node, target_peer) {
+        node.set_pc_mirror_session_allowed(peer, false);
+        node.mirror_stop(peer, 0).await;
+    }
+    let _ = app.emit(
+        "pc-mirror-state",
+        serde_json::json!({
+            "active": false,
+            "deviceId": target_peer.map(|p| p.to_string()),
+        }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_phone_as_speaker(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = locked.phone_speaker_stop.take() {
+            prev.store(true, Ordering::Release);
+        }
+        locked.phone_speaker_stop = Some(Arc::clone(&stop));
+        locked.phone_speaker_peer = Some(peer);
+    }
+    start_wasapi_loopback_capture(stop, node, peer);
+    let _ = app.emit(
+        "phone-speaker-state",
+        serde_json::json!({ "active": true, "deviceId": peer.to_string() }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_phone_as_speaker(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let peer_opt = {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(stop) = locked.phone_speaker_stop.take() {
+            stop.store(true, Ordering::Release);
+        }
+        locked.phone_speaker_peer.take()
+    };
+    let target = peer_opt.or_else(|| {
+        device_id
+            .as_deref()
+            .and_then(|s| s.trim().parse::<DeviceId>().ok())
+    });
+    let _ = app.emit(
+        "phone-speaker-state",
+        serde_json::json!({ "active": false, "deviceId": target.map(|p| p.to_string()) }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_phone_webcam(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    camera: Option<String>,
+    max_height: Option<u32>,
+    fps: Option<u32>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let cam = match camera.as_deref() {
+        Some("front") => WEBCAM_CAMERA_FRONT.to_string(),
+        _ => WEBCAM_CAMERA_BACK.to_string(),
+    };
+    let (w, h) = match max_height.unwrap_or(1080) {
+        2160 => (3840, 2160),
+        720 => (1280, 720),
+        _ => (1920, 1080),
+    };
+    let opts = WebcamStart {
+        camera: cam,
+        width: w,
+        height: h,
+        fps: fps.unwrap_or(30).clamp(1, 60),
+        bitrate: 6_000_000,
+    };
+    node.webcam_start(peer, opts)
+        .await
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "phone-webcam-state",
+        serde_json::json!({ "active": true, "deviceId": peer.to_string() }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_phone_webcam(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    node.webcam_stop(peer).await;
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if locked.webcam_peer == Some(peer) {
+            locked.webcam_peer = None;
+            locked.webcam_config = None;
+        }
+    }
+    let _ = app.emit(
+        "phone-webcam-state",
+        serde_json::json!({ "active": false, "deviceId": peer.to_string() }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_phone_mic(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    node.mic_start(peer).await.map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "phone-mic-state",
+        serde_json::json!({ "active": true, "deviceId": peer.to_string() }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_phone_mic(
+    app: AppHandle,
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+) -> Result<(), String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    node.mic_stop(peer).await;
+    {
+        let mut locked = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(p) = locked.mic_player.take() {
+            p.stop();
+        }
+        if locked.mic_peer == Some(peer) {
+            locked.mic_peer = None;
+        }
+    }
+    let _ = app.emit(
+        "phone-mic-state",
+        serde_json::json!({ "active": false, "deviceId": peer.to_string() }),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn trigger_phone_doc_scan(
+    state: tauri::State<'_, BifrostState>,
+    device_id: Option<String>,
+    mode: Option<String>,
+) -> Result<String, String> {
+    let (node, peer) = state.resolve_peer(device_id)?;
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let request_id = format!("scan-{ts}");
+    let capture_mode = match mode.as_deref() {
+        Some("photo") => CameraCaptureMode::Photo,
+        _ => CameraCaptureMode::Scan,
+    };
+    node.request_camera_capture(peer, request_id.clone(), capture_mode)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(request_id)
 }
 
 #[cfg(target_os = "windows")]

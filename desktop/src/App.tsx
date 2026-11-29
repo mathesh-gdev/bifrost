@@ -1,7 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
+import { listen } from "@tauri-apps/api/event";
 import { Pill } from "./components/Pill/Pill";
 import { MirrorViewer } from "./components/Mirror/MirrorViewer";
+import { FullscreenSettings } from "./components/Settings/FullscreenSettings";
 import { isTauriAvailable, tauriInvoke } from "./lib/tauri";
 import { useSettings } from "./hooks/useSettings";
 
@@ -13,9 +15,13 @@ function App() {
   if (windowKind === "mirror") {
     return <MirrorViewer peerId={mirrorPeer} />;
   }
+  if (windowKind === "settings") {
+    return <FullscreenSettings />;
+  }
 
   const { settings } = useSettings();
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isManualHidden, setIsManualHidden] = useState(false);
   const fullscreenCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastFullscreenState = useRef(false);
   // NOTE: screen-reader live regions live inside <Pill/> now, wired to the same
@@ -35,6 +41,32 @@ function App() {
 
     return () => {
       window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  // Global shortcut / tray visibility toggle & reveal on update check
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    let active = true;
+    const cleanups: Array<() => void> = [];
+
+    listen("bifrost-toggle-visibility", () => {
+      if (active) setIsManualHidden((prev) => !prev);
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    listen("bifrost-check-updates", () => {
+      if (active) setIsManualHidden(false);
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+      cleanups.forEach((fn) => fn());
     };
   }, []);
 
@@ -103,17 +135,34 @@ function App() {
     };
   }, []);
 
-  const hideForFullscreen = isFullscreen && !settings.behavior.show_in_fullscreen;
+  const hideForFullscreen =
+    isFullscreen &&
+    !settings.behavior.show_in_fullscreen &&
+    !settings.gaming_osd?.enabled;
+  const shouldHide = hideForFullscreen || isManualHidden;
+
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    void tauriInvoke("set_click_through", { ignore: shouldHide });
+  }, [shouldHide]);
 
   return (
     <>
       <motion.div
         className="w-full h-screen flex items-start justify-center pt-0"
-        style={{ minHeight: "100vh", overflow: "visible" }}
-        animate={{ y: hideForFullscreen ? -280 : 0 }}
-        transition={{ type: "spring", stiffness: 320, damping: 30 }}
+        style={{
+          minHeight: "100vh",
+          overflow: "visible",
+          pointerEvents: shouldHide ? "none" : undefined,
+        }}
+        animate={{
+          y: shouldHide ? -160 : 0,
+          opacity: shouldHide ? 0 : 1,
+          scale: shouldHide ? 0.9 : 1,
+        }}
+        transition={{ type: "spring", stiffness: 360, damping: 32 }}
       >
-        <Pill />
+        <Pill isHidden={shouldHide} />
       </motion.div>
     </>
   );

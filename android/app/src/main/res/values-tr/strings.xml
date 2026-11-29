@@ -1704,6 +1704,8 @@
     <string name="settings_own_name">Bu telefonun adı</string>
     <string name="settings_own_name_change">Değiştir</string>
     <string name="settings_own_name_hint">Bu telefonun bilgisayarlarınızda nasıl görüneceği. %1$s kullanmak için boş bırakın.</string>
+    <string name="action_send">Gönder</string>
+    <string name="send_confirm_title">\"%1$s\" cihazına gönderilsin mi?</string>
 </resources>
 
 

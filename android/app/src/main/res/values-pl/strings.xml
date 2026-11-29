@@ -1722,6 +1722,8 @@
     <string name="settings_own_name">Nazwa tego telefonu</string>
     <string name="settings_own_name_change">Zmień</string>
     <string name="settings_own_name_hint">Jak ten telefon wyświetla się na twoich komputerach. Zostaw puste, aby użyć %1$s.</string>
+    <string name="action_send">Wyślij</string>
+    <string name="send_confirm_title">Wysłać do „%1$s”?</string>
 </resources>
 
 

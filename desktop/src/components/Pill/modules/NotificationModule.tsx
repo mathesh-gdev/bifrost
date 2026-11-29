@@ -192,7 +192,17 @@ export function NotificationToast({
       {shouldShow && (
         <motion.div
           layoutId="notification-badge"
-          className="z-50 overflow-visible"
+          className="z-50 overflow-visible cursor-grab active:cursor-grabbing"
+          drag="x"
+          dragConstraints={{ left: -140, right: 140 }}
+          dragElastic={0.25}
+          dragSnapToOrigin
+          onPointerDown={(e) => e.stopPropagation()}
+          onDragEnd={(_, info) => {
+            if (Math.abs(info.offset.x) > 70 || Math.abs(info.velocity.x) > 350) {
+              onDismiss();
+            }
+          }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           initial={{ y: 30, opacity: 0, scale: 0.85 }}
@@ -256,8 +266,8 @@ function ToastCard({
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    onReplyActiveChange?.(replyOpenId !== null || replyFocused);
-  }, [replyOpenId, replyFocused, onReplyActiveChange]);
+    onReplyActiveChange?.(replyOpenId !== null || replyFocused || replyText.trim().length > 0);
+  }, [replyOpenId, replyFocused, replyText, onReplyActiveChange]);
 
   useEffect(() => {
     return () => {
@@ -443,20 +453,31 @@ function ToastCard({
               </div>
 
               {replyOpenId && (
-                <div className="flex items-center gap-1.5">
+                <div
+                  className="flex items-center gap-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
                   <input
                     type="text"
                     autoFocus
                     value={replyText}
                     onFocus={() => setReplyFocused(true)}
                     onBlur={() => setReplyFocused(false)}
+                    onClick={(e) => e.stopPropagation()}
                     onChange={(e) => {
                       setReplyText(e.target.value);
                     }}
+                    onKeyUp={(e) => e.stopPropagation()}
                     onKeyDown={(e) => {
+                      e.stopPropagation();
                       if (e.key === "Enter") {
                         e.preventDefault();
                         void submitReply(replyOpenId);
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setReplyOpenId(null);
+                        setReplyFocused(false);
                       }
                     }}
                     placeholder="Type your reply..."
@@ -465,7 +486,11 @@ function ToastCard({
                   <button
                     type="button"
                     disabled={sending || !replyText.trim()}
-                    onClick={() => void submitReply(replyOpenId)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void submitReply(replyOpenId);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
                     style={{
                       backgroundColor: "var(--bifrost-accent, #22D3EE)",
                       color: "#09090B",
@@ -554,6 +579,16 @@ export function NotificationCard({ notification, onDismiss, onActivate }: Notifi
     <motion.div
       className="bg-white/5 rounded-md p-2 hover:bg-white/[0.08] transition-colors group cursor-pointer"
       layout
+      drag="x"
+      dragConstraints={{ left: -120, right: 120 }}
+      dragElastic={0.25}
+      dragSnapToOrigin
+      onPointerDown={(e) => e.stopPropagation()}
+      onDragEnd={(_, info) => {
+        if (Math.abs(info.offset.x) > 65 || Math.abs(info.velocity.x) > 320) {
+          void onDismiss(notification.id);
+        }
+      }}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12, scale: 0.98 }}

@@ -1715,4 +1715,6 @@
     <string name="settings_own_name">Nombre de este teléfono</string>
     <string name="settings_own_name_change">Cambiar</string>
     <string name="settings_own_name_hint">Cómo aparece este teléfono en tus PC. Déjalo vacío para usar %1$s.</string>
+    <string name="action_send">Enviar</string>
+    <string name="send_confirm_title">¿Enviar a \"%1$s\"?</string>
 </resources>

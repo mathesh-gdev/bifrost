@@ -2,6 +2,46 @@
 
 All notable changes to Bifrost.
 
+## 0.1.8
+
+### Added
+- **Gaming OSD Mode**: Fully transparent, click-through HUD overlay driven by a custom ETW (Event Tracing for Windows) session on DXGI/D3D9 Present events. Shows live FPS, Frametime, GPU Usage & Temperature (NVML for NVIDIA, PDH fallback for AMD/Intel), CPU Usage & Temperature (sysinfo thermal zones), and RAM Usage. Zero dependency on MSI Afterburner or RivaTuner — built directly into Bifrost using our own telemetry engine sharing the same architecture.
+- **Phone Calls Module**: Dedicated tab in the pill with a real 3×4 numbered dialer, paginated contact list with search, call history with swipe-to-dismiss, live active-call banner, and Ctrl+Shift+A / Ctrl+Shift+X global hotkeys for Answer / Decline. Call audio on PC, dial from PC, answer, reject, and end calls all supported.
+- **Split-Pill Notification**: When both a media session and notification arrive simultaneously, the pill splits into two capsules — one for media controls and one for the notification — displayed side-by-side.
+- **Privacy Indicator Dots**: Green dot for active camera, orange dot for active microphone shown in the pill's right indicator slot, queried live from Windows CapabilityAccessManager.
+- **Real Album Art**: SMTC thumbnail bytes read directly from Windows stream, cached by track, and rendered as a `data:image/...;base64` URL in the media player UI.
+- **Synced Lyrics**: LRC lyrics fetched from LRCLIB API (`lrclib.net`) with 3-second timeout, parsed line-by-line, and scroll-synced to the current playback position.
+- **Web Player Detection**: Media scanner identifies Spotify Web, YouTube Music, SoundCloud, Apple Music, and browser-hosted audio sources via SMTC `SourceAppUserModelId` heuristics.
+- **App Dock Context Menu**: Right-clicking a recent-app icon now shows "Close Window" (PostMessage WM_CLOSE) and "Pin to Bifrost" / "Unpin" actions, persisted in layout settings.
+- **Ctrl+Hover Click-Through**: Holding Ctrl while hovering the pill activates transparent click-through mode for 2.2 seconds so the input can reach apps behind the island.
+- **Fullscreen Settings Window**: "More Options" button in the Settings tab opens a dedicated full-screen settings window with six sections — Appearance, Layout, Gaming OSD, Media, Continuity, and System.
+- **Continuity Controls in Link Tab**: PC-to-Phone Mirror, App Window Mirror, Phone as Speaker, Phone as Webcam, Phone as Microphone, and Document Scanner controls added to the Link tab.
+- **Swipe-to-Dismiss Notifications**: Notification toasts and cards support horizontal swipe-to-dismiss. Dragging on the pill body moves it; dragging a notification card dismisses only the card.
+- **Share Sheet Integration (Android)**: Bifrost appears in Android's standard share sheet; tapping it shows a confirmation dialog "Send to `<PC Name>`?" before dispatching the content.
+- **Accent Color Persistence**: Appearance settings are now saved via a dedicated `update_appearance_settings` Tauri command that atomically merges only the appearance fields, preventing accent color resets on update.
+
+### Fixed
+- **Lock-Screen Mirror Freeze**: `MirrorConsentActivity` now calls `setShowWhenLocked` / `setTurnScreenOn` and `FLAG_KEEP_SCREEN_ON`; `StreamPower` guards `setScreenOff` with a `KeyguardManager.isKeyguardLocked()` check; `MirrorService` defers power operations and resets display state unconditionally on stop.
+
+## 0.1.7
+
+### Added
+- **Auto-Updater Everywhere**: Desktop Tauri v2 updater (`tauri-plugin-updater` + `tauri-plugin-process`) checks `latest.json` on startup, shows an update prompt asking permission to Update & Restart, and adds a Software Updates section in Quick Settings; Android `AppUpdater` prefers `Bifrost-<version>-android.apk` with `Bifrost-android.apk` fallback and SHA-256 verification.
+- **Personalized Startup Greeting & Name Setting**: Dynamic Island greets you by name on startup (`"Hey, <Name>"`), editable in Quick Settings with OS username fallback.
+- **Global Show/Hide Shortcut (`Alt+B`) & Smooth Animations**: Configurable show/hide hotkey (`Alt+B`, `Ctrl+Shift+Space`, `Alt+Space`, or `Off`) with smooth spring slide/scale hide-and-reveal animations and click-through when hidden.
+- **Expanded System Tray Controls**: Added Show/Hide Island, Tuck for 5s, Recenter Island, Open Settings, and Check for Updates directly in the tray menu.
+- **Settings Recenter & Clear ON/OFF Toggles**: One-click Recenter icon snaps the island back to top-center; replaced dim buttons in Appearance and Quick Settings with clear cyan ON/OFF toggle switches; locked the Settings tab so it can never be accidentally hidden.
+- **Installed Media Player Scanner**: Music tab can scan and quick-launch installed Windows media players (VLC, Spotify, foobar2000, AIMP, MusicBee, PotPlayer, Windows Media Player).
+- **Phone Mirror Keyboard Input & Per-Device Reconnect**: Laptop keyboard typing, navigation keys, copy/cut/paste, and a Stop Mirror bar button in `MirrorViewer`; per-device Reconnect button inside Phone Link cards; 1-click "Send to [Phone]" banner on drag-and-drop onto the island.
+- **Android Unrestricted Battery Banner**: Home screen prompts in one tap to allow unrestricted background execution so Android doesn't kill screen mirroring or phone sync.
+- **Release CI Signing & Direct Website Downloads**: Publishes signed `latest.json` + `.sig` updater manifests (`TAURI_SIGNING_PRIVATE_KEY`), optional Windows Authenticode signing hook (`WINDOWS_CERT_PFX`), and unversioned `Bifrost-setup.exe`, `Bifrost-installer.msi`, and `Bifrost-android.apk` download assets.
+
+### Fixed
+- **Recent Apps Dock Inside the Notch**: Hovering over the island/notch now expands the container itself and renders the 5 recent app icons neatly inside the border directly under the time instead of floating outside.
+- **Notification Reply Wipe**: Fixed Spacebar/keystrokes inside the phone notification reply input bubbling up to dismiss the toast; reply toasts now stay open until sent or manually closed.
+- **Screen Mirroring Stability & Button Sync**: Increased core mirror lag tolerance (`MAX_LAG` 250ms -> 600ms), stream write timeout (5s -> 12s), and session heartbeat tolerance (`5s` + `3s` retry); added `VideoDecoder` keyframe recovery, closed `"mirror"` window on stop, added 30s unaccepted-prompt timeout, and synchronized mirror toggle OFF state cleanly.
+- **Timer + Media Coexistence**: Collapsed pill smoothly displays both the active media waveform and timer countdown together.
+
 ## 0.1.6
 
 ### Added

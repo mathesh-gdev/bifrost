@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { isTauriAvailable, tauriInvoke } from "../lib/tauri";
 
@@ -24,7 +24,10 @@ export function useFileShelf(onFilesDropped?: (paths: string[]) => void) {
   const [items, setItems] = useState<ShelfItem[]>([]);
   const [targets, setTargets] = useState<ShareTarget[]>([]);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [lastDroppedPaths, setLastDroppedPaths] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const onFilesDroppedRef = useRef(onFilesDropped);
+  onFilesDroppedRef.current = onFilesDropped;
 
   const load = useCallback(async () => {
     if (!isTauriAvailable()) return;
@@ -92,8 +95,9 @@ export function useFileShelf(onFilesDropped?: (paths: string[]) => void) {
           setIsDraggingFile(false);
           const dropped = event.payload.paths ?? [];
           if (dropped.length > 0) {
-            addPaths(dropped);
-            onFilesDropped?.(dropped);
+            setLastDroppedPaths(dropped);
+            void addPaths(dropped);
+            onFilesDroppedRef.current?.(dropped);
           }
         }
       })
@@ -105,16 +109,25 @@ export function useFileShelf(onFilesDropped?: (paths: string[]) => void) {
     return () => {
       unlisten?.();
     };
-  }, [addPaths, onFilesDropped]);
+  }, [addPaths]);
 
   const removeItem = useCallback(async (id: string) => {
+    const removed = items.find((item) => item.id === id);
     const updated = await tauriInvoke<ShelfItem[]>("shelf_remove_item", { id });
     if (updated) setItems(updated);
-  }, []);
+    if (removed) {
+      setLastDroppedPaths((prev) => prev.filter((p) => p !== removed.path));
+    }
+  }, [items]);
 
   const clearShelf = useCallback(async () => {
     const updated = await tauriInvoke<ShelfItem[]>("shelf_clear");
     if (updated) setItems(updated);
+    setLastDroppedPaths([]);
+  }, []);
+
+  const clearLastDroppedPaths = useCallback(() => {
+    setLastDroppedPaths([]);
   }, []);
 
   const shareNative = useCallback(async (paths: string[]) => {
@@ -158,10 +171,12 @@ export function useFileShelf(onFilesDropped?: (paths: string[]) => void) {
     items,
     targets,
     isDraggingFile,
+    lastDroppedPaths,
     error,
     addPaths,
     removeItem,
     clearShelf,
+    clearLastDroppedPaths,
     shareNative,
     sendToTarget,
     saveTarget,

@@ -319,14 +319,21 @@ class AppUpdater(context: Context) {
         val version = release.getString("tag_name").removePrefix("v")
         if (!isNewer(version, BuildConfig.VERSION_NAME)) return null
         val assets = release.getJSONArray("assets")
-        var apk: JSONObject? = null
+        var versionedApk: JSONObject? = null
+        var fallbackApk: JSONObject? = null
         var sums: JSONObject? = null
         for (i in 0 until assets.length()) {
             val asset = assets.getJSONObject(i)
             val name = asset.getString("name")
-            if (name.endsWith("-android.apk")) apk = asset
-            if (name == "SHA256SUMS.txt") sums = asset
+            when {
+                name == "Bifrost-$version-android.apk" -> versionedApk = asset
+                name == "Bifrost-android.apk" || (name.startsWith("Bifrost-") && name.endsWith("-android.apk")) -> {
+                    if (fallbackApk == null) fallbackApk = asset
+                }
+                name == "SHA256SUMS.txt" -> sums = asset
+            }
         }
+        val apk = versionedApk ?: fallbackApk
         if (apk == null || sums == null) return null
         if (!apk.getString("browser_download_url").startsWith(RELEASE_DOWNLOADS) ||
             !sums.getString("browser_download_url").startsWith(RELEASE_DOWNLOADS)

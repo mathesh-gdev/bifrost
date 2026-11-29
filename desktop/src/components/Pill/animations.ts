@@ -328,11 +328,22 @@ export function getPillTargetStyle(
     hasBattery?: boolean;
     hasNotifications?: boolean;
     is12hClock?: boolean;
+    showRecentAppsDock?: boolean;
+    activeTab?: string;
+    isGamingOsd?: boolean;
+    hasPrivacyDots?: boolean;
   } = {}
 ): { width: number; height: number; borderRadius: number; blur: number; shadow: number } {
   if (state === "expanded") {
     const d = pillDimensions.expanded;
+    if (options.activeTab === "calls") {
+      return { width: d.width + 64, height: d.height + 92, borderRadius: d.borderRadius, blur: 20, shadow: 0.35 };
+    }
     return { ...d, blur: 20, shadow: 0.35 };
+  }
+
+  if (options.isGamingOsd && state === "idle") {
+    return { width: 320, height: 34, borderRadius: 12, blur: 0, shadow: 0 };
   }
 
   const isHover = state === "hover";
@@ -344,13 +355,16 @@ export function getPillTargetStyle(
   if (options.hasBattery) extraWidth += isHover ? 40 : 28;
   if (options.hasNotifications) extraWidth += isHover ? 40 : 50;
   if (options.is12hClock) extraWidth += 14;
+  if (options.hasPrivacyDots) extraWidth += 22;
   // When both battery and notifications share the right slot, reduce for shared gap space
   if (options.hasBattery && options.hasNotifications && !isHover) extraWidth -= 2;
 
+  const dockOpen = isHover && Boolean(options.showRecentAppsDock);
+
   return {
-    width: base.width + extraWidth,
-    height: base.height,
-    borderRadius: base.borderRadius,
+    width: dockOpen ? Math.max(base.width + extraWidth, 238) : base.width + extraWidth,
+    height: dockOpen ? 86 : base.height,
+    borderRadius: dockOpen ? 24 : base.borderRadius,
     blur: isHover ? 14 : 10,
     shadow: isHover ? 0.25 : 0.2,
   };

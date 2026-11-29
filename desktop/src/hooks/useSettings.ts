@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { tauriInvoke } from "../lib/tauri";
+import { listen } from "@tauri-apps/api/event";
+import { tauriInvoke, isTauriAvailable } from "../lib/tauri";
 
 // =============================================================================
 // Types (mirrors Rust AppSettings)
@@ -22,11 +23,29 @@ export interface BehaviorSettingsData {
   pause_other_sessions: boolean;
   show_in_fullscreen: boolean;
   time_format: "12h" | "24h";
+  user_name: string;
+  toggle_shortcut: string; // e.g. "Alt+B", "Ctrl+Shift+Space", "Alt+Space", "Off"
 }
 
 export interface TimerSettingsData {
   last_custom_label: string;
   last_custom_minutes: number;
+}
+
+export interface PinnedAppData {
+  name: string;
+  path: string;
+  icon_data_url?: string | null;
+}
+
+export interface GamingOsdSettingsData {
+  enabled: boolean;
+  show_fps: boolean;
+  show_frametime: boolean;
+  show_cpu: boolean;
+  show_gpu: boolean;
+  show_ram: boolean;
+  show_temps: boolean;
 }
 
 export interface LayoutSettingsData {
@@ -35,6 +54,7 @@ export interface LayoutSettingsData {
     media: boolean;
     notifications: boolean;
     link: boolean;
+    calls: boolean;
     clipboard: boolean;
     shelf: boolean;
     settings: boolean;
@@ -48,6 +68,7 @@ export interface LayoutSettingsData {
   position_anchor: "left" | "center" | "right" | "custom";
   position_x_ratio: number;
   monitor_name: string | null;
+  pinned_apps: PinnedAppData[];
 }
 
 export interface AppSettings {
@@ -56,6 +77,7 @@ export interface AppSettings {
   behavior: BehaviorSettingsData;
   timer: TimerSettingsData;
   layout: LayoutSettingsData;
+  gaming_osd: GamingOsdSettingsData;
 }
 
 export const SETTINGS_DEFAULTS: AppSettings = {
@@ -74,6 +96,8 @@ export const SETTINGS_DEFAULTS: AppSettings = {
     pause_other_sessions: false,
     show_in_fullscreen: false,
     time_format: "24h",
+    user_name: "",
+    toggle_shortcut: "Alt+B",
   },
   timer: {
     last_custom_label: "",
@@ -85,6 +109,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
       media: true,
       notifications: true,
       link: true,
+      calls: true,
       clipboard: true,
       shelf: true,
       settings: true,
@@ -98,6 +123,16 @@ export const SETTINGS_DEFAULTS: AppSettings = {
     position_anchor: "center",
     position_x_ratio: 0.5,
     monitor_name: null,
+    pinned_apps: [],
+  },
+  gaming_osd: {
+    enabled: false,
+    show_fps: true,
+    show_frametime: true,
+    show_cpu: true,
+    show_gpu: true,
+    show_ram: true,
+    show_temps: true,
   },
 };
 
@@ -139,6 +174,22 @@ function deepMerge<T>(base: T, patch: DeepPartial<T>): T {
   return result as T;
 }
 
+function enforceSettingsInvariants(settings: AppSettings): AppSettings {
+  if (settings.layout.visible_tabs.settings) {
+    return settings;
+  }
+  return {
+    ...settings,
+    layout: {
+      ...settings.layout,
+      visible_tabs: {
+        ...settings.layout.visible_tabs,
+        settings: true,
+      },
+    },
+  };
+}
+
 export function useSettings(): UseSettingsReturn {
   const [settings, setSettings] = useState<AppSettings>(SETTINGS_DEFAULTS);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -148,10 +199,28 @@ export function useSettings(): UseSettingsReturn {
   const load = useCallback(async () => {
     try {
       const loaded = await tauriInvoke<AppSettings>("load_settings");
-      if (loaded) {
-        const merged = deepMerge(SETTINGS_DEFAULTS, loaded as DeepPartial<AppSettings>);
-        setSettings(merged);
+      let merged = loaded
+        ? enforceSettingsInvariants(deepMerge(SETTINGS_DEFAULTS, loaded as DeepPartial<AppSettings>))
+        : enforceSettingsInvariants(SETTINGS_DEFAULTS);
+
+      if (!merged.behavior.user_name.trim() && isTauriAvailable()) {
+        try {
+          const sysName = await tauriInvoke<string>("get_system_user_name", undefined, { silent: true });
+          if (sysName && sysName.trim()) {
+            merged = {
+              ...merged,
+              behavior: {
+                ...merged.behavior,
+                user_name: sysName.trim(),
+              },
+            };
+          }
+        } catch {
+          // Optional command: leave user_name editable if unavailable
+        }
       }
+
+      setSettings(merged);
     } catch (e) {
       // Backend hiccup: degrade to defaults rather than leaving the UI stuck
       // on a skeleton forever.
@@ -166,17 +235,34 @@ export function useSettings(): UseSettingsReturn {
     const onExternalUpdate = (event: Event) => {
       const detail = (event as CustomEvent<AppSettings>).detail;
       if (detail) {
-        setSettings(deepMerge(SETTINGS_DEFAULTS, detail as DeepPartial<AppSettings>));
+        setSettings(enforceSettingsInvariants(deepMerge(SETTINGS_DEFAULTS, detail as DeepPartial<AppSettings>)));
       }
     };
     window.addEventListener("bifrost-settings-updated", onExternalUpdate);
+
+    let unlistenTauri: (() => void) | null = null;
+    let active = true;
+    if (isTauriAvailable()) {
+      listen<AppSettings>("settings-changed", (ev) => {
+        if (!active || !ev.payload) return;
+        setSettings(enforceSettingsInvariants(deepMerge(SETTINGS_DEFAULTS, ev.payload as DeepPartial<AppSettings>)));
+      })
+        .then((fn) => {
+          if (active) unlistenTauri = fn;
+          else fn();
+        })
+        .catch(() => {});
+    }
+
     return () => {
+      active = false;
       window.removeEventListener("bifrost-settings-updated", onExternalUpdate);
+      if (unlistenTauri) unlistenTauri();
     };
   }, [load]);
 
   const update = useCallback(async (patch: DeepPartial<AppSettings>) => {
-    const merged = deepMerge(settingsRef.current, patch);
+    const merged = enforceSettingsInvariants(deepMerge(settingsRef.current, patch));
     const previous = settingsRef.current;
     setSettings(merged);
     window.dispatchEvent(new CustomEvent("bifrost-settings-updated", { detail: merged }));

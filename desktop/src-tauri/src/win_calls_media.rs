@@ -6,6 +6,7 @@
 use std::sync::{Mutex, OnceLock};
 
 use bifrost_core::{CallCommand, CallState};
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::bifrost_link::BifrostState;
@@ -176,4 +177,234 @@ fn trigger_call_hotkey(app: &AppHandle, command: CallCommand) {
             }
         }
     });
+}
+
+// =============================================================================
+// Rich Media: SMTC Thumbnail, Web Player Detection & Lyrics
+// =============================================================================
+
+static THUMBNAIL_CACHE: OnceLock<Mutex<(String, Option<String>)>> = OnceLock::new();
+
+/// Resolves a friendly player name from Windows SMTC `SourceAppUserModelId`.
+/// Tags web players (`Spotify Web`, `YouTube Music`, `SoundCloud`, `Apple Music`)
+/// when the active source is a browser.
+pub fn resolve_smtc_app_name(raw_aumid: &str, title: &str, artist: &str) -> Option<String> {
+    let trimmed = raw_aumid.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    let is_browser = lower.contains("chrome")
+        || lower.contains("msedge")
+        || lower.contains("brave")
+        || lower.contains("arc")
+        || lower.contains("firefox")
+        || lower.contains("opera");
+
+    if is_browser {
+        let combined = format!("{} {} {}", lower, title.to_ascii_lowercase(), artist.to_ascii_lowercase());
+        if combined.contains("youtube music") || combined.contains("music.youtube") {
+            return Some("YouTube Music".to_string());
+        }
+        if combined.contains("spotify") {
+            return Some("Spotify Web".to_string());
+        }
+        if combined.contains("soundcloud") {
+            return Some("SoundCloud".to_string());
+        }
+        if combined.contains("apple music") || combined.contains("music.apple") {
+            return Some("Apple Music".to_string());
+        }
+        if lower.contains("chrome") {
+            return Some("Chrome".to_string());
+        }
+        if lower.contains("msedge") {
+            return Some("Edge".to_string());
+        }
+        if lower.contains("brave") {
+            return Some("Brave".to_string());
+        }
+        if lower.contains("arc") {
+            return Some("Arc".to_string());
+        }
+        if lower.contains("firefox") {
+            return Some("Firefox".to_string());
+        }
+        if lower.contains("opera") {
+            return Some("Opera".to_string());
+        }
+    }
+
+    let extracted = trimmed
+        .split('\\')
+        .last()
+        .map(|n| n.trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
+        .unwrap_or_else(|| trimmed.to_string());
+
+    if extracted.is_empty() {
+        None
+    } else {
+        Some(extracted)
+    }
+}
+
+/// Reads `MediaProperties.Thumbnail` into a base64 `data:image/...;base64,...` URL.
+/// Caches by `(title, artist)` to avoid re-reading identical artwork on every poll.
+#[cfg(target_os = "windows")]
+pub fn read_smtc_thumbnail_data_url(
+    props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties,
+    title: &str,
+    artist: &str,
+) -> Option<String> {
+    use base64::Engine as _;
+    use std::time::Duration;
+    use windows::Storage::Streams::{DataReader, InputStreamOptions};
+    use windows_future::AsyncStatus;
+
+    let cache_key = format!("{title}\0{artist}");
+    let cache = THUMBNAIL_CACHE.get_or_init(|| Mutex::new((String::new(), None)));
+    if let Ok(guard) = cache.lock() {
+        if guard.0 == cache_key && guard.1.is_some() {
+            return guard.1.clone();
+        }
+    }
+
+    let thumbnail_ref = props.Thumbnail().ok()?;
+    let stream_op = thumbnail_ref.OpenReadAsync().ok()?;
+
+    let mut attempts = 0;
+    loop {
+        let status = stream_op.Status().ok()?;
+        if status == AsyncStatus::Completed {
+            break;
+        }
+        if status == AsyncStatus::Error || status == AsyncStatus::Canceled || attempts > 50 {
+            return None;
+        }
+        attempts += 1;
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let stream = stream_op.GetResults().ok()?;
+    let size = stream.Size().ok()? as u32;
+    if size == 0 || size > 8 * 1024 * 1024 {
+        return None;
+    }
+
+    let reader = DataReader::CreateDataReader(&stream).ok()?;
+    let _ = reader.SetInputStreamOptions(InputStreamOptions::ReadAhead);
+    let load_op = reader.LoadAsync(size).ok()?;
+
+    let mut attempts = 0;
+    loop {
+        let status = load_op.Status().ok()?;
+        if status == AsyncStatus::Completed {
+            break;
+        }
+        if status == AsyncStatus::Error || status == AsyncStatus::Canceled || attempts > 50 {
+            return None;
+        }
+        attempts += 1;
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let bytes_loaded = load_op.GetResults().ok()?;
+    if bytes_loaded == 0 {
+        return None;
+    }
+
+    let mut buf = vec![0u8; bytes_loaded as usize];
+    reader.ReadBytes(&mut buf).ok()?;
+
+    let mime = if buf.starts_with(&[0x89, 0x50, 0x4E, 0x47]) {
+        "image/png"
+    } else if buf.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "image/jpeg"
+    } else if buf.len() >= 12 && &buf[0..4] == b"RIFF" && &buf[8..12] == b"WEBP" {
+        "image/webp"
+    } else {
+        "image/png"
+    };
+
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&buf);
+    let data_url = format!("data:{mime};base64,{b64}");
+
+    if let Ok(mut guard) = cache.lock() {
+        *guard = (cache_key, Some(data_url.clone()));
+    }
+
+    Some(data_url)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LyricsResponse {
+    pub synced_lyrics: Option<String>,
+    pub plain_lyrics: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LrcLibApiResponse {
+    synced_lyrics: Option<String>,
+    plain_lyrics: Option<String>,
+}
+
+#[tauri::command(async)]
+pub async fn fetch_media_lyrics(
+    artist: String,
+    title: String,
+    duration_secs: Option<u64>,
+) -> Result<Option<LyricsResponse>, String> {
+    let artist_trimmed = artist.trim();
+    let title_trimmed = title.trim();
+    if artist_trimmed.is_empty() || title_trimmed.is_empty() {
+        return Ok(None);
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .user_agent("Bifrost/0.1.8 (https://github.com/mathesh-gdev/bifrost)")
+        .build()
+        .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
+
+    let mut params: Vec<(&str, String)> = vec![
+        ("artist_name", artist_trimmed.to_string()),
+        ("track_name", title_trimmed.to_string()),
+    ];
+    if let Some(secs) = duration_secs.filter(|&d| d > 0) {
+        params.push(("duration", secs.to_string()));
+    }
+
+    let resp = client
+        .get("https://lrclib.net/api/get")
+        .query(&params)
+        .send()
+        .await
+        .map_err(|e| format!("Lyrics request failed: {e}"))?;
+
+    if resp.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    if !resp.status().is_success() {
+        return Err(format!("Lyrics API returned HTTP {}", resp.status()));
+    }
+
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read lyrics body: {e}"))?;
+    let parsed: LrcLibApiResponse =
+        serde_json::from_str(&body).map_err(|e| format!("Failed to parse lyrics JSON: {e}"))?;
+
+    if parsed.synced_lyrics.as_deref().unwrap_or("").is_empty()
+        && parsed.plain_lyrics.as_deref().unwrap_or("").is_empty()
+    {
+        return Ok(None);
+    }
+
+    Ok(Some(LyricsResponse {
+        synced_lyrics: parsed.synced_lyrics.filter(|s| !s.trim().is_empty()),
+        plain_lyrics: parsed.plain_lyrics.filter(|s| !s.trim().is_empty()),
+    }))
 }

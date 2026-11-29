@@ -84,7 +84,59 @@ class SendActivity : ComponentActivity() {
             return
         }
 
-        dispatchImmediate(payload)
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            confirmExternalShare(payload)
+        } else {
+            dispatchImmediate(payload)
+        }
+    }
+
+    private fun confirmExternalShare(payload: SharePayload) {
+        val core = (application as BifrostApplication).core
+        val chosen = targetPcId()?.let { core.state.value.device(it) }
+        if (chosen != null) {
+            showSendConfirmation(chosen, payload)
+            return
+        }
+        val allPcs = core.state.value.devices
+        val pcs = allPcs.filter { it.online }.ifEmpty { allPcs }
+        when (pcs.size) {
+            0 -> finishWith(getString(R.string.clip_no_pc))
+            1 -> showSendConfirmation(pcs[0], payload)
+            else -> AlertDialog.Builder(this)
+                .setTitle(R.string.transfer_pick_pc)
+                .setItems(pcs.map { it.name }.toTypedArray()) { _, which ->
+                    showSendConfirmation(pcs[which], payload)
+                }
+                .setNegativeButton(R.string.action_cancel) { _, _ -> finish() }
+                .setOnCancelListener { finish() }
+                .show()
+        }
+    }
+
+    private fun showSendConfirmation(pc: Device, payload: SharePayload) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.send_confirm_title, pc.name))
+            .setPositiveButton(R.string.action_send) { _, _ -> dispatchTo(pc, payload) }
+            .setNegativeButton(R.string.action_cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    private fun dispatchTo(pc: Device, payload: SharePayload) {
+        sent = true
+        val core = (application as BifrostApplication).core
+        when (payload) {
+            is SharePayload.Files -> sendFilesTo(pc, payload.uris, payload.handoff)
+            is SharePayload.Link -> {
+                if (!pc.online || pc.has("device.links_to_pc")) {
+                    scope.launch { finishWith(core.openLinkOnPc(pc.id, payload.url)) }
+                } else {
+                    scope.launch { finishWith(core.sendClipboard(payload.text, pc.id, null)) }
+                }
+            }
+            is SharePayload.Text -> scope.launch { finishWith(core.sendClipboard(payload.text, pc.id, payload.html)) }
+        }
     }
 
     private fun isTrustedInternalCall(intent: Intent): Boolean {

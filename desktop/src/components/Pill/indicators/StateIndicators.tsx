@@ -1,4 +1,4 @@
-import { motion, useTransform, useMotionValue, type MotionValue } from "motion/react";
+import { AnimatePresence, motion, useTransform, useMotionValue, type MotionValue } from "motion/react";
 import { useEffect } from "react";
 import type { ContentState } from "../../../types/pill";
 
@@ -10,6 +10,7 @@ import type { ContentState } from "../../../types/pill";
 interface StateIndicatorsProps {
   states: ContentState[];
   position?: "left" | "right";
+  compactTop?: boolean;
 }
 
 const STATE_COLORS: Record<string, string> = {
@@ -36,43 +37,49 @@ const STATE_SHAPES: Record<string, string> = {
   notification: "rounded-none ring-1 ring-white/40", // Amber: square with ring
 };
 
-export function StateIndicators({ states, position = "right" }: StateIndicatorsProps) {
+export function StateIndicators({ states, position = "right", compactTop = false }: StateIndicatorsProps) {
   if (states.length === 0) return null;
 
   return (
-    <div 
-      className={`absolute top-1/2 -translate-y-1/2 flex gap-1 ${
+    <div
+      className={`absolute ${compactTop ? "top-[20px]" : "top-1/2"} -translate-y-1/2 flex gap-1 transition-[top] duration-200 ${
         position === "left" ? "left-2" : "right-2"
       }`}
     >
-      {states.slice(0, 3).map((state, index) => (
-        <motion.div
-          key={state.id}
-          role="img"
-          aria-label={STATE_LABELS[state.type] ?? state.type}
-          title={STATE_LABELS[state.type] ?? state.type}
-          className={`w-1.5 h-1.5 ${STATE_SHAPES[state.type] ?? "rounded-full"}`}
-          style={{ backgroundColor: STATE_COLORS[state.type] || "#666" }}
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ 
-            scale: 1, 
-            opacity: 0.8,
-            // Pulse for alert states
-            ...(state.type === "timer_alert" && {
-              boxShadow: [
-                "0 0 0 0 rgba(239, 68, 68, 0.4)",
-                "0 0 0 4px rgba(239, 68, 68, 0)",
-              ],
-            }),
-          }}
-          transition={{
-            delay: index * 0.05,
-            ...(state.type === "timer_alert" && {
-              boxShadow: { duration: 1, repeat: Infinity },
-            }),
-          }}
-        />
-      ))}
+      <AnimatePresence mode="popLayout">
+        {states.slice(0, 3).map((state, index) => (
+          <motion.div
+            key={state.id}
+            role="img"
+            aria-label={STATE_LABELS[state.type] ?? state.type}
+            title={STATE_LABELS[state.type] ?? state.type}
+            className={`w-1.5 h-1.5 ${STATE_SHAPES[state.type] ?? "rounded-full"}`}
+            style={{ backgroundColor: STATE_COLORS[state.type] || "#666" }}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{
+              scale: 1,
+              opacity: 0.85,
+              // Pulse for alert states
+              ...(state.type === "timer_alert" && {
+                boxShadow: [
+                  "0 0 0 0 rgba(239, 68, 68, 0.4)",
+                  "0 0 0 4px rgba(239, 68, 68, 0)",
+                ],
+              }),
+            }}
+            exit={{ scale: 0, opacity: 0 }}
+            transition={{
+              type: "spring",
+              stiffness: 420,
+              damping: 28,
+              delay: index * 0.04,
+              ...(state.type === "timer_alert" && {
+                boxShadow: { duration: 1, repeat: Infinity },
+              }),
+            }}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
@@ -83,24 +90,29 @@ export function StateIndicators({ states, position = "right" }: StateIndicatorsP
 
 interface MediaIndicatorProps {
   isPlaying: boolean;
+  accentColor?: string;
 }
 
-export function MediaIndicator({ isPlaying }: MediaIndicatorProps) {
+export function MediaIndicator({ isPlaying, accentColor }: MediaIndicatorProps) {
   return (
     <div className="flex items-end gap-0.5 h-3">
       {[0, 1, 2].map(i => (
         <motion.div
           key={i}
-          className="w-0.5 bg-blue-400 rounded-full"
+          className="w-0.5 rounded-full"
+          style={{
+            backgroundColor: accentColor ?? "var(--bifrost-accent, #22D3EE)",
+          }}
           animate={{
-            height: isPlaying 
+            height: isPlaying
               ? ["4px", "12px", "6px", "10px", "4px"]
               : "4px",
+            opacity: isPlaying ? 1 : 0.45,
           }}
           transition={{
-            duration: 0.8,
+            duration: isPlaying ? 0.8 : 0.2,
             repeat: isPlaying ? Infinity : 0,
-            delay: i * 0.15,
+            delay: isPlaying ? i * 0.15 : 0,
             ease: "easeInOut",
           }}
         />
