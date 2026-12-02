@@ -77,6 +77,11 @@ export function useMediaSession(
   const isPendingRef = useRef(false);
   const isScanningRef = useRef(false);
   const isMountedRef = useRef(true);
+  const timelineSyncRef = useRef<{
+    basePositionMs: number;
+    durationMs: number;
+    syncedAtMs: number;
+  } | null>(null);
   // Tracks setTimeout handles for the "fetch shortly after a media action" refreshes.
   // We need to clear these on unmount so they don't fire a setState after the component is gone.
   const pendingActionTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -143,12 +148,18 @@ export function useMediaSession(
       if (transformed) {
         const rawTimeline = await platformApi.getMediaTimeline();
         if (rawTimeline) {
+          timelineSyncRef.current = {
+            basePositionMs: rawTimeline.position_ms,
+            durationMs: rawTimeline.duration_ms,
+            syncedAtMs: Date.now(),
+          };
           setTimeline({
             positionMs: rawTimeline.position_ms,
             durationMs: rawTimeline.duration_ms,
             canSeek: rawTimeline.can_seek,
           });
         } else {
+          timelineSyncRef.current = null;
           setTimeline(null);
         }
 
@@ -162,6 +173,7 @@ export function useMediaSession(
           setPlaybackInfo(null);
         }
       } else {
+        timelineSyncRef.current = null;
         setTimeline(null);
         setPlaybackInfo(null);
       }
@@ -310,6 +322,24 @@ export function useMediaSession(
     triggerActivity();
   }, [clearError, handleError, scheduleActionRefetch, triggerActivity]);
 
+  // Smoothly tick displayed timeline while playing so adaptive polling never causes skipped seconds
+  const hasDuration = Boolean(timeline && timeline.durationMs > 0);
+  const isPlayingMedia = Boolean(media?.isPlaying);
+  useEffect(() => {
+    if (!isPlayingMedia || !hasDuration) return;
+    const tick = setInterval(() => {
+      const sync = timelineSyncRef.current;
+      if (!sync || sync.durationMs <= 0) return;
+      const nextPos = Math.min(sync.durationMs, sync.basePositionMs + (Date.now() - sync.syncedAtMs));
+      setTimeline((prev) => {
+        if (!prev || prev.durationMs <= 0) return prev;
+        if (Math.abs(nextPos - prev.positionMs) < 400 && nextPos !== sync.durationMs) return prev;
+        return { ...prev, positionMs: nextPos };
+      });
+    }, 500);
+    return () => clearInterval(tick);
+  }, [isPlayingMedia, hasDuration]);
+
   // Start polling when mounted
   useEffect(() => {
     // Re-arm on every effect setup so a previous cleanup doesn't keep the hook dead.
@@ -317,12 +347,10 @@ export function useMediaSession(
 
     const startPolling = () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-      if (!isDeepSleep) {
-        const interval = getCurrentInterval();
-        pollIntervalRef.current = setInterval(() => {
-          if (isMountedRef.current) fetchMedia();
-        }, interval);
-      }
+      const interval = getCurrentInterval();
+      pollIntervalRef.current = setInterval(() => {
+        if (isMountedRef.current) fetchMedia();
+      }, interval);
     };
 
     const stopPolling = () => {

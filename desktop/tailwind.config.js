@@ -11,7 +11,7 @@ export default {
         sans: ['"Figtree"', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"Space Mono"', 'ui-monospace', 'monospace'],
       },
-      // Design tokens for Bifrost (flat obsidian dark, crisp cyan/amber accents, zero green)
+      // Design tokens for Bifrost (flat solid obsidian surfaces, logo-purple accent)
       colors: {
         'pill-bg': {
           DEFAULT: '#09090B',
@@ -20,24 +20,24 @@ export default {
         },
         'pill-border': 'rgba(255, 255, 255, 0.1)',
         'pill-accent': {
-          DEFAULT: '#22D3EE',
-          muted: 'rgba(34, 211, 238, 0.85)',
+          DEFAULT: '#7C5CBF',
+          muted: '#9D82D8',
         },
         'pill-danger': {
-          DEFAULT: '#ef4444',
-          light: 'rgba(239, 68, 68, 0.3)',
+          DEFAULT: '#dc2626',
+          light: '#3f1518',
         },
         'pill-success': {
-          DEFAULT: '#22D3EE',
-          light: 'rgba(34, 211, 238, 0.35)',
+          DEFAULT: '#059669',
+          light: '#123328',
         },
         'pill-warning': {
-          DEFAULT: '#f59e0b',
-          light: 'rgba(245, 158, 11, 0.25)',
+          DEFAULT: '#d97706',
+          light: '#3a270b',
         },
         'pill-violet': {
-          DEFAULT: '#A78BFA',
-          light: 'rgba(167, 139, 250, 0.25)',
+          DEFAULT: '#7C5CBF',
+          light: '#271e3b',
         },
         'pill-muted': {
           DEFAULT: 'rgba(255, 255, 255, 0.85)',

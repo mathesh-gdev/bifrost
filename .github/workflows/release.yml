@@ -111,10 +111,18 @@ jobs:
             }
           }
 
-      # Optional MSIX packaging hook for Microsoft Store readiness:
-      # When distributing via Microsoft Store, add a Windows Application Packaging / MSIX step
-      # here using MakeAppx.exe against target/release/bifrost-desktop.exe + desktop/src-tauri/icons,
-      # and sign the resulting .msixbundle with WINDOWS_CERT_PFX or Partner Center submission.
+      - name: Package Microsoft Store MSIX
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $msixOut = Join-Path $PWD "release-artifacts"
+          New-Item -ItemType Directory -Force -Path $msixOut | Out-Null
+          & "desktop/msix/build-msix.ps1" -SkipBuild -OutputDir $msixOut
+          $generated = Get-ChildItem -Path $msixOut -Filter "BifrostIsland-*-x64.msix" | Select-Object -First 1
+          if ($generated) {
+            Copy-Item $generated.FullName (Join-Path $msixOut "BifrostIsland-x64.msix") -Force
+          }
 
       - name: Stage Windows Artifacts & Updater Manifest
         shell: pwsh
@@ -225,7 +233,7 @@ jobs:
 
       - name: Run Android Unit Tests
         working-directory: android
-        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --no-daemon
+        run: chmod +x gradlew && ./gradlew :app:testBankingSafeDebugUnitTest :app:testFullDebugUnitTest --no-daemon
 
       - name: Decode Signing Keystore (if configured)
         if: env.ANDROID_KEYSTORE != ''
@@ -235,17 +243,17 @@ jobs:
           echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/bifrost-release.jks"
           echo "BIFROST_KEYSTORE=$RUNNER_TEMP/bifrost-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build Android Release APK
+      - name: Build Android Release APKs (Banking-Safe + Full)
         working-directory: android
         env:
           BIFROST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleBankingSafeRelease :app:assembleFullRelease --no-daemon
 
       - name: Delete Temporary Keystore
         if: always() && env.BIFROST_KEYSTORE != ''
         run: rm -f "$BIFROST_KEYSTORE"
 
-      - name: Stage Android Artifact
+      - name: Stage Android Artifacts
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ -z "$VERSION" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -253,8 +261,10 @@ jobs:
             VERSION="${VERSION#v}"
           fi
           mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/Bifrost-${VERSION}-android.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "release-artifacts/Bifrost-android.apk"
+          cp android/app/build/outputs/apk/bankingSafe/release/app-bankingSafe-release.apk "release-artifacts/Bifrost-${VERSION}-android.apk"
+          cp android/app/build/outputs/apk/bankingSafe/release/app-bankingSafe-release.apk "release-artifacts/Bifrost-android.apk"
+          cp android/app/build/outputs/apk/full/release/app-full-release.apk "release-artifacts/Bifrost-${VERSION}-full-android.apk"
+          cp android/app/build/outputs/apk/full/release/app-full-release.apk "release-artifacts/Bifrost-full-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:

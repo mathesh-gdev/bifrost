@@ -56,8 +56,7 @@ export function TimerProgressRing({
         animate={{ strokeDashoffset }}
         transition={{ duration: 0.3 }}
         style={{
-          stroke: isAlert ? "#ef4444" : "var(--bifrost-accent, #22D3EE)",
-          filter: isAlert ? "drop-shadow(0 0 4px rgba(239, 68, 68, 0.5))" : undefined,
+          stroke: isAlert ? "#dc2626" : "var(--bifrost-accent, #7C5CBF)",
         }}
       />
     </svg>
@@ -89,7 +88,6 @@ export function TimerCompact({ timer, formatTime, progress }: TimerCompactProps)
         className="text-[13px] font-medium tabular-nums"
         style={{ 
           color: timer.isComplete ? "#ef4444" : "#ffffff",
-          textShadow: timer.isComplete ? "0 0 8px rgba(239, 68, 68, 0.5)" : undefined,
         }}
       >
         {timer.isComplete ? "Done!" : formatTime(timer.remainingSeconds)}
@@ -115,23 +113,10 @@ export function TimerAlert({ label, onDismiss }: TimerAlertProps) {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
     >
-      {/* Pulsing ring */}
-      <motion.div
-        className="w-10 h-10 rounded-full border-2 border-red-500 flex items-center justify-center"
-        animate={{
-          boxShadow: [
-            "0 0 0 0 rgba(239, 68, 68, 0.4)",
-            "0 0 0 6px rgba(239, 68, 68, 0)",
-          ],
-        }}
-        transition={{
-          duration: 1.5,
-          repeat: Infinity,
-          ease: "easeOut",
-        }}
-      >
-        <span className="text-base">⏰</span>
-      </motion.div>
+      {/* Solid alert ring */}
+      <div className="w-10 h-10 rounded-full border-2 border-red-600 bg-[#271012] flex items-center justify-center">
+        <span className="text-xs font-bold text-red-400">!</span>
+      </div>
       
       <span className="text-white font-semibold text-[13px]">{label}</span>
       <span className="text-white/90 text-[12px]">Time's up!</span>
@@ -234,10 +219,11 @@ export function TimerExpanded({
         <div className="flex gap-2" role="group" aria-label="Timer controls">
           {timer.isPaused ? (
             <motion.button
-              className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+              className="px-3 py-1.5 rounded-lg text-[12px] font-medium border"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 20%, transparent)",
-                color: "var(--bifrost-accent, #22D3EE)",
+                backgroundColor: "#271E3B",
+                borderColor: "var(--bifrost-accent, #7C5CBF)",
+                color: "#E9D5FF",
               }}
               aria-label="Resume timer"
               {...microInteractions.button}
@@ -314,7 +300,7 @@ export function TimerExpanded({
       {/* Custom Time Setter */}
       <div className="rounded-lg border border-white/10 bg-[#121216] p-2 flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: "var(--bifrost-accent, #22D3EE)" }}>
+          <span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: "var(--bifrost-accent, #7C5CBF)" }}>
             Custom Timer
           </span>
           <input
@@ -355,8 +341,8 @@ export function TimerExpanded({
             onClick={startCustom}
             className="h-7 px-3 rounded-md text-[11px] font-semibold"
             style={{
-              backgroundColor: "var(--bifrost-accent, #22D3EE)",
-              color: "#09090B",
+              backgroundColor: "var(--bifrost-accent, #7C5CBF)",
+              color: "var(--bifrost-accent-fg, #ffffff)",
             }}
             {...microInteractions.button}
           >

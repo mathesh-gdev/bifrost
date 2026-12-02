@@ -1,4 +1,4 @@
-import type { AppearanceSettings } from "../../hooks/useAppearance";
+import { getAccentContrastText, type AppearanceSettings } from "../../hooks/useAppearance";
 import type { MotionSettingsData } from "../../hooks/useSettings";
 
 export interface PillThemeTokens {
@@ -8,6 +8,7 @@ export interface PillThemeTokens {
   textPrimary: string;
   textMuted: string;
   accent: string;
+  accentForeground: string;
   accentSoft: string;
   shadow: string;
 }
@@ -29,6 +30,7 @@ export function createPillThemeTokens(appearance: AppearanceSettings): PillTheme
     textPrimary: "#FAFAFA",
     textMuted: "rgba(228,228,231,0.68)",
     accent,
+    accentForeground: getAccentContrastText(accent),
     accentSoft: `color-mix(in srgb, ${accent} 22%, transparent)`,
     shadow: "0 4px 24px rgba(0, 0, 0, 0.4)",
   };

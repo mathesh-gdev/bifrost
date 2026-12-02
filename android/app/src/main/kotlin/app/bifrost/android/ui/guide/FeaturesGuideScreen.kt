@@ -184,7 +184,15 @@ fun FeaturesGuideScreen(
                     smsContactsLauncher.launch(PhoneSms.permissions + PhoneContacts.permissions)
                 }
                 GuideFixAction.OPEN_ACCESSIBILITY -> {
-                    runCatching { context.startActivity(InputService.settingsIntent()) }
+                    if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED) {
+                        runCatching { context.startActivity(InputService.settingsIntent()) }
+                    } else {
+                        scope.launch {
+                            if (!Elevated.start()) {
+                                PairingNotification.show(context)
+                            }
+                        }
+                    }
                 }
                 GuideFixAction.ENABLE_ELEVATED -> {
                     scope.launch {

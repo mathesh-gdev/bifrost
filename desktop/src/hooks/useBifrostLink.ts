@@ -40,6 +40,24 @@ export interface PhoneNotificationItem {
   actions: PhoneNotificationAction[];
 }
 
+export type CallCommandAction =
+  | "answer"
+  | "decline"
+  | "silence"
+  | "mute"
+  | "unmute"
+  | "speaker"
+  | "earpiece"
+  | "hold"
+  | "unhold";
+
+export interface CallControlsInfo {
+  muted: boolean;
+  speaker: boolean;
+  held: boolean;
+  canHold: boolean;
+}
+
 export interface ActiveCallInfo {
   deviceId: string;
   id: string;
@@ -49,6 +67,7 @@ export interface ActiveCallInfo {
   name?: string | null;
   since?: number | null;
   mediaAutoPaused: boolean;
+  controls?: CallControlsInfo | null;
 }
 
 export interface PairingUiState {
@@ -263,7 +282,7 @@ export function useBifrostLink() {
   );
 
   const callCommand = useCallback(
-    async (deviceId: string, callId: string, action: "answer" | "decline" | "silence") => {
+    async (deviceId: string, callId: string, action: CallCommandAction) => {
       try {
         await tauriInvoke("bifrost_call_command", { deviceId, callId, action });
       } catch (e) {

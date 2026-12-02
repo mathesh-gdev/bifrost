@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { isTauriAvailable, tauriInvoke } from "../lib/tauri";
+import type { CallCommandAction } from "./useBifrostLink";
 
 export interface ContactNumberItem {
   number: string;
@@ -159,6 +160,18 @@ export function usePhoneCalls(activePeerId: string | null) {
     [activePeerId]
   );
 
+  const sendCallCommand = useCallback(
+    async (callId: string, action: CallCommandAction) => {
+      if (!activePeerId) return;
+      await tauriInvoke("bifrost_call_command", {
+        deviceId: activePeerId,
+        callId,
+        action,
+      });
+    },
+    [activePeerId]
+  );
+
   const toggleCallAudioOnPc = useCallback(
     async (nextEnabled?: boolean) => {
       if (!activePeerId) return;
@@ -186,6 +199,7 @@ export function usePhoneCalls(activePeerId: string | null) {
     answerCall,
     rejectCall,
     endCall,
+    sendCallCommand,
     toggleCallAudioOnPc,
   };
 }

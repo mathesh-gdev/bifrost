@@ -22,12 +22,10 @@ import {
   Mic,
   Music,
   Phone,
-  PhoneOff,
   Pin,
   Settings,
   Smartphone,
   Timer,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useNotifications } from "../../hooks/useNotifications";
@@ -36,7 +34,7 @@ import { useBifrostLink } from "../../hooks/useBifrostLink";
 import { useClipboardVault } from "../../hooks/useClipboardVault";
 import { useFileShelf } from "../../hooks/useFileShelf";
 import { useProductivity } from "../../hooks/useProductivity";
-import { useAppearance, hexToRgba } from "../../hooks/useAppearance";
+import { useAppearance } from "../../hooks/useAppearance";
 import { useSettings } from "../../hooks/useSettings";
 import { useRecentApps, type RecentAppItem } from "../../hooks/useRecentApps";
 import { useGamingOsd } from "../../hooks/useGamingOsd";
@@ -53,6 +51,7 @@ import { MediaExpanded, MediaIndicator } from "./modules/MediaModule";
 import { QuickSettings } from "./modules/VolumeModule";
 import { LinkMirrorModule } from "./modules/LinkMirrorModule";
 import { CallsModule } from "./modules/CallsModule";
+import { CallBanner } from "./modules/CallBanner";
 import { ClipboardModule } from "./modules/ClipboardModule";
 import { FileShelfModule } from "./modules/FileShelfModule";
 import { ProductivityModule } from "./modules/ProductivityModule";
@@ -433,8 +432,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
     expandPill();
     setActiveTab("shelf");
   });
-  const [quickSmsOpen, setQuickSmsOpen] = useState(false);
-  const [quickSmsBody, setQuickSmsBody] = useState("On my way — calling you shortly.");
+  const [callAudioOnPc, setCallAudioOnPc] = useState(false);
   const [toastHovered, setToastHovered] = useState(false);
   const [notifReplyTarget, setNotifReplyTarget] = useState<{
     deviceId: string;
@@ -494,6 +492,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
     root.style.setProperty("--bifrost-text", themeTokens.textPrimary);
     root.style.setProperty("--bifrost-text-muted", themeTokens.textMuted);
     root.style.setProperty("--bifrost-accent", themeTokens.accent);
+    root.style.setProperty("--bifrost-accent-fg", themeTokens.accentForeground);
     root.style.setProperty("--bifrost-shadow", themeTokens.shadow);
   }, [themeTokens]);
 
@@ -822,7 +821,57 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
 
   // Resize and position window when expanded or when call/notification/transfer/update toast is showing
   // Mutually exclude collapsed banners by priority: activeCall > notification > transfer > update
-  const hasActiveCallBanner = !isExpanded && !!bifrost.snapshot.activeCall;
+  // Keep PC Call Audio badge synced and untuck automatically if a call arrives or is dialed.
+  useEffect(() => {
+    if (!isTauriAvailable()) return;
+    let active = true;
+    const promise = listen<{ enabled?: boolean; active?: boolean } | boolean>(
+      "phone-call-audio-state",
+      (ev) => {
+        if (!active) return;
+        if (typeof ev.payload === "boolean") {
+          setCallAudioOnPc(ev.payload);
+        } else if (ev.payload && typeof ev.payload === "object") {
+          setCallAudioOnPc(Boolean(ev.payload.enabled ?? ev.payload.active));
+        }
+      }
+    );
+    return () => {
+      active = false;
+      void promise.then((fn) => fn()).catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    if (bifrost.snapshot.activeCall && bifrost.snapshot.activeCall.state !== "ended") {
+      setIsTucked(false);
+      if (tuckTimerRef.current) {
+        clearTimeout(tuckTimerRef.current);
+        tuckTimerRef.current = null;
+      }
+    } else {
+      setCallAudioOnPc(false);
+    }
+  }, [bifrost.snapshot.activeCall]);
+
+  const toggleCallAudioOnPc = useCallback(async () => {
+    const call = bifrost.snapshot.activeCall;
+    if (!call) return;
+    const next = !callAudioOnPc;
+    try {
+      await tauriInvoke("set_call_audio_on_pc", {
+        enabled: next,
+        deviceId: call.deviceId,
+        callId: call.id,
+      });
+      setCallAudioOnPc(next);
+    } catch {
+      /* ignore */
+    }
+  }, [bifrost.snapshot.activeCall, callAudioOnPc]);
+
+  const hasActiveCallBanner =
+    !isExpanded && !!bifrost.snapshot.activeCall && bifrost.snapshot.activeCall.state !== "ended";
   const hasNotificationBanner =
     !isExpanded &&
     !hasActiveCallBanner &&
@@ -938,7 +987,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
       const extraHeight = isExpanded
         ? 100
         : hasActiveCallBanner
-          ? 180
+          ? 210
           : showCollapsedToast
             ? 160
             : 0;
@@ -1354,8 +1403,8 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
         background: isTransparentOsd
           ? "transparent"
           : isBooting && bootPhase === "dot"
-          ? "radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(200,200,200,0.6) 100%)"
-          : `linear-gradient(135deg, var(--bifrost-surface-primary) 0%, var(--bifrost-surface-secondary) 60%, rgba(15, 15, 18, 0.95) 100%)`,
+          ? "#E4E4E7"
+          : "var(--bifrost-surface-primary)",
         border: isTransparentOsd ? "1px solid transparent" : `1px solid ${themeTokens.borderColor}`,
       }}
       initial={{ opacity: 0, scale: 0, y: 0 }}
@@ -1418,37 +1467,17 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
         }
       }}
     >
-      {/* Glass overlay for depth */}
+      {/* Flat crisp 1px border */}
       {!isTransparentOsd && (
-        <>
-          <motion.div
-            className="absolute inset-0 rounded-[inherit] pointer-events-none"
-            style={{
-              background: "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 50%)",
-              borderRadius,
-            }}
-          />
-
-          {/* Subtle border */}
-          <motion.div
-            className="absolute inset-0 rounded-[inherit] pointer-events-none"
-            style={{
-              border: fileShelf.isDraggingFile
-                ? "1px solid rgba(34, 211, 238, 0.75)"
-                : "1px solid rgba(255, 255, 255, 0.08)",
-              borderRadius,
-            }}
-          />
-
-          {/* Inner glow on top edge */}
-          <motion.div
-            className="absolute inset-x-0 top-0 h-[1px] rounded-t-[inherit] pointer-events-none"
-            style={{
-              background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%)",
-              borderRadius,
-            }}
-          />
-        </>
+        <motion.div
+          className="absolute inset-0 rounded-[inherit] pointer-events-none"
+          style={{
+            border: fileShelf.isDraggingFile
+              ? "1px solid #7C5CBF"
+              : "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius,
+          }}
+        />
       )}
 
       {/* Split-Pill Secondary Capsule (when media plays alongside notification / privacy alert) */}
@@ -1541,119 +1570,22 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
 
       {/* Incoming/Active Phone Call Dynamic Island Banner */}
       {hasActiveCallBanner && bifrost.snapshot.activeCall && (
-        <div
-          className="absolute left-1/2 -translate-x-1/2 z-[105] w-[360px] rounded-xl border border-cyan-400/40 bg-[#09090B]/95 p-3 shadow-xl"
-          style={{ top: "calc(100% + 10px)" }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-300 text-[9px] font-semibold uppercase tracking-wider">
-                  {bifrost.snapshot.activeCall.state === "ringing" ? "Incoming Call" : "On Call"}
-                </span>
-                {bifrost.snapshot.activeCall.mediaAutoPaused && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[9px]">
-                    Media paused
-                  </span>
-                )}
-              </div>
-              <div className="text-[13px] font-semibold text-white truncate mt-1">
-                {bifrost.snapshot.activeCall.name || bifrost.snapshot.activeCall.number || "Unknown Caller"}
-              </div>
-              {bifrost.snapshot.activeCall.number && (
-                <div className="text-[11px] text-zinc-400 tabular-nums">
-                  {bifrost.snapshot.activeCall.number}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              {bifrost.snapshot.activeCall.state === "ringing" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      bifrost.callCommand(
-                        bifrost.snapshot.activeCall!.deviceId,
-                        bifrost.snapshot.activeCall!.id,
-                        "answer"
-                      )
-                    }
-                    className="h-8 px-2.5 rounded-md bg-cyan-400/20 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-400/30 text-[11px] font-medium flex items-center gap-1"
-                    title="Answer (Ctrl+Shift+A)"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                    Answer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      bifrost.callCommand(
-                        bifrost.snapshot.activeCall!.deviceId,
-                        bifrost.snapshot.activeCall!.id,
-                        "silence"
-                      )
-                    }
-                    className="h-8 px-2 rounded-md border border-white/10 bg-[#121216] text-zinc-300 hover:bg-white/10"
-                    title="Silence"
-                  >
-                    <VolumeX className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  bifrost.callCommand(
-                    bifrost.snapshot.activeCall!.deviceId,
-                    bifrost.snapshot.activeCall!.id,
-                    "decline"
-                  )
-                }
-                className="h-8 px-2.5 rounded-md bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30 text-[11px] font-medium flex items-center gap-1"
-                title="Decline / Hang up (Ctrl+Shift+X)"
-              >
-                <PhoneOff className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {bifrost.snapshot.activeCall.number && (
-            <div className="mt-2 pt-2 border-t border-white/10">
-              {!quickSmsOpen ? (
-                <button
-                  type="button"
-                  onClick={() => setQuickSmsOpen(true)}
-                  className="text-[10px] text-cyan-400 hover:text-cyan-300"
-                >
-                  Reply with Quick SMS...
-                </button>
-              ) : (
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={quickSmsBody}
-                    onChange={(e) => setQuickSmsBody(e.target.value)}
-                    className="flex-1 h-7 px-2 rounded bg-[#121216] border border-white/10 text-[11px] text-zinc-100"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const call = bifrost.snapshot.activeCall;
-                      if (call?.number) {
-                        bifrost.quickSms(call.deviceId, call.number, quickSmsBody);
-                        setQuickSmsOpen(false);
-                      }
-                    }}
-                    className="h-7 px-2.5 rounded bg-cyan-400/20 border border-cyan-400/40 text-cyan-300 text-[11px]"
-                  >
-                    Send
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <CallBanner
+          call={bifrost.snapshot.activeCall}
+          variant="floating"
+          callAudioOnPc={callAudioOnPc}
+          onToggleCallAudio={() => void toggleCallAudioOnPc()}
+          onCommand={(action) =>
+            void bifrost.callCommand(
+              bifrost.snapshot.activeCall!.deviceId,
+              bifrost.snapshot.activeCall!.id,
+              action
+            )
+          }
+          onQuickSms={(number, body) =>
+            void bifrost.quickSms(bifrost.snapshot.activeCall!.deviceId, number, body)
+          }
+        />
       )}
 
       {/* Notification toast (appears BELOW pill, supports PC + Phone unified queue). */}
@@ -1724,16 +1656,16 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
         <div
           onClick={() => clearLatestTransfer()}
           title="Click to dismiss"
-          className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B]/95 backdrop-blur-md px-3 py-2 cursor-pointer"
+          className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B] px-3 py-2 cursor-pointer"
           style={{
             top: "calc(100% + 10px)",
-            borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
+            borderColor: "var(--bifrost-accent, #7C5CBF)",
           }}
         >
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span
               className="font-display uppercase tracking-wider"
-              style={{ color: "var(--bifrost-accent, #22D3EE)" }}
+              style={{ color: "var(--bifrost-accent, #7C5CBF)" }}
             >
               {bifrost.latestTransfer.direction === "outgoing"
                 ? bifrost.latestTransfer.status === "done"
@@ -1757,7 +1689,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
             <div
               className="h-full transition-all duration-150"
               style={{
-                backgroundColor: "var(--bifrost-accent, #22D3EE)",
+                backgroundColor: "var(--bifrost-accent, #7C5CBF)",
                 width: `${
                   bifrost.latestTransfer.total > 0
                     ? Math.min(100, Math.round((bifrost.latestTransfer.done / bifrost.latestTransfer.total) * 100))
@@ -1782,10 +1714,10 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
             transition={reducedMotion ? { duration: 0.08 } : springConfig.snappy}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B]/95 backdrop-blur-md px-3 py-2.5"
+            className="absolute left-1/2 -translate-x-1/2 z-[95] w-[320px] rounded-lg border bg-[#09090B] px-3 py-2.5"
             style={{
               top: "calc(100% + 10px)",
-              borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
+              borderColor: "var(--bifrost-accent, #7C5CBF)",
             }}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1827,7 +1759,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                 }}
                 style={{
                   backgroundColor: effectiveAccentColor,
-                  color: "#09090B",
+                  color: themeTokens.accentForeground,
                 }}
                 className="h-7 px-2.5 rounded-md text-[10px] font-semibold hover:opacity-90 transition-opacity"
               >
@@ -1857,13 +1789,12 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
             }}
           >
             {fileShelf.isDraggingFile ? (
-              <div className="flex items-center justify-center w-full text-[12px] font-semibold text-cyan-300 tracking-wide">
+              <div className="flex items-center justify-center w-full text-[12px] font-semibold text-[#C4B5FD] tracking-wide">
                 Drop → Send to Phone / Shelf
               </div>
             ) : isTransparentOsd ? (
               <div
                 className="flex items-center justify-center gap-3 w-full text-[11px] font-semibold tabular-nums whitespace-nowrap"
-                style={{ textShadow: "0 1px 3px rgba(0, 0, 0, 0.95)" }}
               >
                 {appSettings.gaming_osd.show_fps && (
                   <span style={{ color: effectiveAccentColor }}>
@@ -1952,7 +1883,6 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                       className="tabular-nums flex-shrink-0"
                       style={{
                         color: effectiveAccentColor,
-                        textShadow: `0 0 8px ${hexToRgba(effectiveAccentColor, 0.4)}`,
                       }}
                     >
                       {formatTime(timer.remainingSeconds)}
@@ -1971,7 +1901,6 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                   <motion.span
                     key="alert"
                     className="text-red-400"
-                    style={{ textShadow: "0 0 8px rgba(239, 68, 68, 0.5)" }}
                     initial={idleSlotAnimations.center.initial}
                     animate={{
                       ...idleSlotAnimations.center.animate,
@@ -1999,10 +1928,10 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                   >
                     {time.length > 0 ? (
                       <>
-                        <span style={{ color: effectiveAccentColor, textShadow: `0 0 10px ${hexToRgba(effectiveAccentColor, 0.5)}` }}>
+                        <span style={{ color: effectiveAccentColor }}>
                           {time[0]}
                         </span>
-                        <span style={{ color: "#ffffff", textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>
+                        <span style={{ color: "#ffffff" }}>
                           {time.slice(1)}
                         </span>
                         {timePeriod && (
@@ -2183,6 +2112,25 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
               </div>
             </div>
 
+            {/* Always-visible compact Live Call Bar inside expanded island */}
+            {bifrost.snapshot.activeCall &&
+              bifrost.snapshot.activeCall.state !== "ended" &&
+              activeTab !== "calls" && (
+                <CallBanner
+                  call={bifrost.snapshot.activeCall}
+                  variant="compact"
+                  callAudioOnPc={callAudioOnPc}
+                  onToggleCallAudio={() => void toggleCallAudioOnPc()}
+                  onCommand={(action) =>
+                    void bifrost.callCommand(
+                      bifrost.snapshot.activeCall!.deviceId,
+                      bifrost.snapshot.activeCall!.id,
+                      action
+                    )
+                  }
+                />
+              )}
+
             {/* Tab Navigation */}
             <div 
               className="flex gap-pill-xs mb-1.5 p-pill-xs bg-[#121216] border border-white/10 rounded-pill-md"
@@ -2209,9 +2157,9 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                   style={
                     activeTab === tab.id
                       ? {
-                          backgroundColor: `color-mix(in srgb, ${effectiveAccentColor} 16%, transparent)`,
-                          color: effectiveAccentColor,
-                          borderColor: `color-mix(in srgb, ${effectiveAccentColor} 35%, transparent)`,
+                          backgroundColor: effectiveAccentColor,
+                          color: themeTokens.accentForeground,
+                          borderColor: effectiveAccentColor,
                         }
                       : undefined
                   }
@@ -2231,7 +2179,8 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                       className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums"
                       style={{
                         backgroundColor: effectiveAccentColor,
-                        color: "#09090B",
+                        color: themeTokens.accentForeground,
+                        border: "1px solid #09090B",
                       }}
                       aria-label={`${totalNotifs} notifications`}
                     >
@@ -2535,7 +2484,7 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                                       }}
                                       style={{
                                         backgroundColor: effectiveAccentColor,
-                                        color: "#09090B",
+                                        color: themeTokens.accentForeground,
                                       }}
                                       className="h-7 px-2.5 rounded text-[10px] font-semibold disabled:opacity-40"
                                     >
@@ -2745,6 +2694,10 @@ export function Pill({ isHidden = false }: { isHidden?: boolean }) {
                       updater={updater}
                       layoutSettings={appSettings.layout}
                       onLayoutChange={(layoutPatch) => fireAndForget(updateSettings({ layout: layoutPatch }), "layout change")}
+                      gamingOsd={appSettings.gaming_osd}
+                      onGamingOsdChange={(gamingPatch) =>
+                        fireAndForget(updateSettings({ gaming_osd: gamingPatch }), "gaming osd toggle")
+                      }
                       onTuckIsland={tuckForFiveSeconds}
                       appearance={appearance}
                       motionSettings={{

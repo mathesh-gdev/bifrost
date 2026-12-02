@@ -84,7 +84,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   appearance: {
     mode: "island",
     opacity: 94,
-    accent_color: "#22D3EE",
+    accent_color: "#7C5CBF",
     use_album_accent: true,
   },
   motion: {

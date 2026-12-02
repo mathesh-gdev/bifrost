@@ -1741,21 +1741,23 @@ private fun PowerLevelStepContent(
                 onAction = null,
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
-            // Tier 2: Assist
-            PowerLevelRow(
-                title = stringResource(R.string.walkthrough_power_assist_title),
-                subtitle = stringResource(R.string.walkthrough_power_assist_sub),
-                active = (state.hideElevated || !state.elevated) && state.inputAccess,
-                summary = stringResource(R.string.walkthrough_power_assist_desc),
-                actionLabel = stringResource(
-                    if (state.inputAccess) R.string.walkthrough_power_assist_manage else R.string.walkthrough_power_assist_open,
-                ),
-                onAction = {
-                    runCatching { context.startActivity(InputService.settingsIntent()) }
-                },
-            )
+                // Tier 2: Assist
+                PowerLevelRow(
+                    title = stringResource(R.string.walkthrough_power_assist_title),
+                    subtitle = stringResource(R.string.walkthrough_power_assist_sub),
+                    active = (state.hideElevated || !state.elevated) && state.inputAccess,
+                    summary = stringResource(R.string.walkthrough_power_assist_desc),
+                    actionLabel = stringResource(
+                        if (state.inputAccess) R.string.walkthrough_power_assist_manage else R.string.walkthrough_power_assist_open,
+                    ),
+                    onAction = {
+                        runCatching { context.startActivity(InputService.settingsIntent()) }
+                    },
+                )
+            }
 
             if (!state.hideElevated) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))

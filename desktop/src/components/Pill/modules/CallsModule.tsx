@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   ArrowDownLeft,
@@ -6,18 +6,25 @@ import {
   Delete,
   Headphones,
   Loader2,
+  Mic,
+  MicOff,
+  Pause,
   Phone,
   PhoneCall,
   PhoneMissed,
   PhoneOff,
+  Play,
   RefreshCw,
   Search,
   User,
   Users,
   History,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { ActiveCallInfo } from "../../../hooks/useBifrostLink";
 import { extractPrimaryNumber, usePhoneCalls } from "../../../hooks/usePhoneCalls";
+import { formatCallDuration, useLiveCallDuration } from "./CallBanner";
 
 interface CallsModuleProps {
   activePeerId: string | null;
@@ -56,11 +63,13 @@ function formatCallTime(epochMs: number): string {
   }
 }
 
-export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" }: CallsModuleProps) {
+export function CallsModule({ activePeerId, activeCall, accentColor = "#7C5CBF" }: CallsModuleProps) {
   const [subTab, setSubTab] = useState<CallsSubTab>("dialer");
   const [dialInput, setDialInput] = useState("");
   const [contactSearch, setContactSearch] = useState("");
   const [dialing, setDialing] = useState(false);
+  const dialInputRef = useRef<HTMLInputElement>(null);
+  const liveDuration = useLiveCallDuration(activeCall?.since, activeCall?.state);
 
   const {
     contacts,
@@ -75,6 +84,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
     answerCall,
     rejectCall,
     endCall,
+    sendCallCommand,
     toggleCallAudioOnPc,
   } = usePhoneCalls(activePeerId);
 
@@ -107,7 +117,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
     });
   }, [contacts, contactSearch]);
 
-  const handleDialSubmit = async (targetNumber?: string) => {
+  const handleDialSubmit = useCallback(async (targetNumber?: string) => {
     const num = (targetNumber ?? dialInput).trim();
     if (!num || !activePeerId || dialing) return;
     setDialing(true);
@@ -116,7 +126,43 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
     } finally {
       setDialing(false);
     }
-  };
+  }, [dialInput, activePeerId, dialing, dial]);
+
+  useEffect(() => {
+    if (!activePeerId || subTab !== "dialer") return;
+    dialInputRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const isOwnInput = target === dialInputRef.current;
+      const isOtherEditable =
+        !isOwnInput && Boolean(target?.closest("input, textarea, select, [contenteditable]"));
+      if (isOtherEditable) return;
+
+      if (/^[0-9*#+]$/.test(e.key)) {
+        if (!isOwnInput) {
+          e.preventDefault();
+          setDialInput((prev) => prev + e.key);
+        }
+        return;
+      }
+
+      if (e.key === "Backspace" && !isOwnInput) {
+        e.preventDefault();
+        setDialInput((prev) => prev.slice(0, -1));
+        return;
+      }
+
+      if (e.key === "Enter" && !isOwnInput) {
+        e.preventDefault();
+        void handleDialSubmit();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activePeerId, subTab, handleDialSubmit]);
 
   if (!activePeerId) {
     return (
@@ -137,59 +183,146 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
       {/* Live call banner when ringing or active */}
       {activeCall && activeCall.state !== "ended" && (
         <div
-          className="rounded-lg border px-3 py-2 flex items-center justify-between gap-2 bg-[#111217]"
-          style={{ borderColor: `color-mix(in srgb, ${accentColor} 45%, transparent)` }}
+          className="rounded-lg border px-3 py-2 flex flex-col gap-2 bg-[#111216]"
+          style={{ borderColor: accentColor }}
         >
-          <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-white truncate">
-              {activeCall.name || activeCall.number || "Active Call"}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wider border ${
+                    activeCall.state === "ringing"
+                      ? "bg-[#271E3B] border-[#7C5CBF] text-[#E9D5FF]"
+                      : activeCall.controls?.held
+                        ? "bg-[#3A270B] border-amber-600 text-amber-200"
+                        : "bg-[#123328] border-[#059669] text-[#A7F3D0]"
+                  }`}
+                >
+                  {activeCall.state === "ringing"
+                    ? "Incoming"
+                    : activeCall.controls?.held
+                      ? "On Hold"
+                      : activeCall.incoming
+                        ? "On Call"
+                        : "Outgoing"}
+                </span>
+                {liveDuration !== null && (
+                  <span className="text-[10px] font-mono text-zinc-200 tabular-nums">
+                    {formatCallDuration(liveDuration)}
+                  </span>
+                )}
+              </div>
+              <div className="text-[12px] font-semibold text-white truncate mt-1">
+                {activeCall.name || activeCall.number || "Active Call"}
+              </div>
+              {activeCall.number && (
+                <div className="text-[10px] text-zinc-400 tabular-nums truncate">
+                  {activeCall.number}
+                </div>
+              )}
             </div>
-            <div className="text-[10px] text-zinc-400 tabular-nums">
-              {activeCall.state === "ringing" ? "Incoming call..." : "Call in progress"}
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {activeCall.state === "ringing" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void answerCall(activeCall.id)}
+                    className="h-8 px-2.5 rounded-md bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-semibold"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void sendCallCommand(activeCall.id, "silence")}
+                    className="h-8 px-2 rounded-md border border-white/15 bg-[#18181B] hover:bg-[#27272A] text-zinc-200"
+                    title="Silence ringer"
+                  >
+                    <VolumeX className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void rejectCall(activeCall.id)}
+                    className="h-8 px-2.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[11px] font-semibold"
+                  >
+                    Decline
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void endCall(activeCall.id)}
+                  className="h-8 px-2.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[11px] font-semibold flex items-center gap-1"
+                >
+                  <PhoneOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  End Call
+                </button>
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => void toggleCallAudioOnPc()}
-              title={callAudioOnPc ? "Switch audio back to phone" : "Use PC mic & speaker for this call"}
-              className={`h-8 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
-                callAudioOnPc
-                  ? "border-cyan-400/50 bg-cyan-400/20 text-cyan-300"
-                  : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
-              }`}
-            >
-              <Headphones className="w-3.5 h-3.5" strokeWidth={1.75} />
-              {callAudioOnPc ? "PC Audio On" : "PC Audio"}
-            </button>
-            {activeCall.state === "ringing" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void answerCall(activeCall.id)}
-                  className="h-8 px-2.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-medium hover:bg-emerald-500/30"
-                >
-                  Answer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void rejectCall(activeCall.id)}
-                  className="h-8 px-2.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[11px] font-medium hover:bg-rose-500/30"
-                >
-                  Decline
-                </button>
-              </>
-            ) : (
+
+          {activeCall.state !== "ringing" && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => void endCall(activeCall.id)}
-                className="h-8 px-2.5 rounded-md bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[11px] font-medium flex items-center gap-1 hover:bg-rose-500/35"
+                onClick={() => void toggleCallAudioOnPc()}
+                title={callAudioOnPc ? "Switch audio back to phone" : "Use PC mic & speaker for this call"}
+                className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
+                  callAudioOnPc
+                    ? "border-[#7C5CBF] bg-[#7C5CBF] text-white"
+                    : "border-white/15 bg-[#18181B] text-zinc-300 hover:bg-[#27272A]"
+                }`}
               >
-                <PhoneOff className="w-3.5 h-3.5" strokeWidth={1.75} />
-                End
+                <Headphones className="w-3 h-3" strokeWidth={1.75} />
+                {callAudioOnPc ? "PC Audio On" : "PC Audio"}
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={() => void sendCallCommand(activeCall.id, activeCall.controls?.muted ? "unmute" : "mute")}
+                className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
+                  activeCall.controls?.muted
+                    ? "border-amber-600 bg-[#3A270B] text-amber-200"
+                    : "border-white/15 bg-[#18181B] text-zinc-300 hover:bg-[#27272A]"
+                }`}
+              >
+                {activeCall.controls?.muted ? (
+                  <MicOff className="w-3 h-3" strokeWidth={1.75} />
+                ) : (
+                  <Mic className="w-3 h-3" strokeWidth={1.75} />
+                )}
+                {activeCall.controls?.muted ? "Unmute" : "Mute"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void sendCallCommand(activeCall.id, activeCall.controls?.speaker ? "earpiece" : "speaker")}
+                className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
+                  activeCall.controls?.speaker
+                    ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
+                    : "border-white/15 bg-[#18181B] text-zinc-300 hover:bg-[#27272A]"
+                }`}
+              >
+                <Volume2 className="w-3 h-3" strokeWidth={1.75} />
+                Speaker
+              </button>
+              {activeCall.controls?.canHold && (
+                <button
+                  type="button"
+                  onClick={() => void sendCallCommand(activeCall.id, activeCall.controls?.held ? "unhold" : "hold")}
+                  className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
+                    activeCall.controls?.held
+                      ? "border-amber-600 bg-[#3A270B] text-amber-200"
+                      : "border-white/15 bg-[#18181B] text-zinc-300 hover:bg-[#27272A]"
+                  }`}
+                >
+                  {activeCall.controls?.held ? (
+                    <Play className="w-3 h-3" strokeWidth={1.75} />
+                  ) : (
+                    <Pause className="w-3 h-3" strokeWidth={1.75} />
+                  )}
+                  {activeCall.controls?.held ? "Resume" : "Hold"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -227,7 +360,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
           onClick={() => void toggleCallAudioOnPc()}
           className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1 transition-colors ${
             callAudioOnPc
-              ? "border-cyan-400/45 bg-cyan-400/15 text-cyan-300"
+              ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
               : "border-white/10 bg-[#111216] text-zinc-400 hover:text-zinc-200"
           }`}
           title="Route phone call audio to this PC"
@@ -260,6 +393,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
           <div className="rounded-lg border border-white/10 bg-[#111216] px-3 py-2 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <input
+                ref={dialInputRef}
                 type="tel"
                 value={dialInput}
                 onChange={(e) => setDialInput(e.target.value)}
@@ -270,7 +404,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
                 className="w-full bg-transparent text-[17px] font-semibold tracking-wide text-white placeholder:text-zinc-600 focus:outline-none tabular-nums"
               />
               {matchingContact && (
-                <div className="text-[10px] text-cyan-300 truncate">{matchingContact.name}</div>
+                <div className="text-[10px] text-[#C4B5FD] truncate">{matchingContact.name}</div>
               )}
             </div>
             {dialInput && (
@@ -443,7 +577,7 @@ export function CallsModule({ activePeerId, activeCall, accentColor = "#22D3EE" 
                         ) : isIncoming ? (
                           <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-300" strokeWidth={1.75} />
                         ) : (
-                          <ArrowUpRight className="w-3.5 h-3.5 text-cyan-300" strokeWidth={1.75} />
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[#C4B5FD]" strokeWidth={1.75} />
                         )}
                       </div>
                       <div className="min-w-0">

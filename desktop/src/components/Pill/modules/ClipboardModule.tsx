@@ -56,7 +56,7 @@ export function ClipboardModule({
       {/* Header + Privacy Toggle */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-[11px] tracking-wider uppercase text-cyan-400">
+          <h3 className="font-display text-[11px] tracking-wider uppercase text-[#A98FE4]">
             Clipboard Vault
           </h3>
           <p className="text-[10px] text-zinc-400">
@@ -70,8 +70,8 @@ export function ClipboardModule({
             onClick={onToggleSync}
             className={`h-7 px-2 rounded-md border text-[11px] font-medium flex items-center gap-1 transition-colors ${
               syncEnabled
-                ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-300"
-                : "border-amber-400/40 bg-amber-400/15 text-amber-300"
+                ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
+                : "border-amber-600 bg-[#3A270B] text-amber-200"
             }`}
             title={syncEnabled ? "Pause clipboard sync" : "Resume clipboard sync"}
           >
@@ -109,7 +109,7 @@ export function ClipboardModule({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search synced clipboard..."
-          className="w-full h-8 pl-8 pr-2.5 rounded-md border border-white/10 bg-[#121216] text-[11px] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-400/50"
+          className="w-full h-8 pl-8 pr-2.5 rounded-md border border-white/10 bg-[#121216] text-[11px] text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#7C5CBF]"
         />
       </div>
 
@@ -120,7 +120,7 @@ export function ClipboardModule({
             aria-label="Target phone for clipboard push"
             value={effectivePeerId}
             onChange={(e) => setSelectedPeerId(e.target.value)}
-            className="h-6 px-1.5 rounded bg-[#09090B] border border-white/10 text-[11px] text-zinc-100 focus:outline-none focus:border-cyan-400/50"
+            className="h-6 px-1.5 rounded bg-[#09090B] border border-white/10 text-[11px] text-zinc-100 focus:outline-none focus:border-[#7C5CBF]"
           >
             {onlinePhones.length > 1 && (
               <option value="">All online phones ({onlinePhones.length})</option>
@@ -138,8 +138,8 @@ export function ClipboardModule({
         <div
           className={`px-2 py-1 rounded border text-[10px] ${
             statusIsError
-              ? "bg-red-500/10 border-red-500/30 text-red-300"
-              : "bg-cyan-400/15 border-cyan-400/30 text-cyan-300"
+              ? "bg-[#3F1518] border-red-600 text-red-200"
+              : "bg-[#271E3B] border-[#7C5CBF] text-[#E9D5FF]"
           }`}
         >
           {statusMessage}
@@ -188,7 +188,7 @@ export function ClipboardModule({
                   <button
                     type="button"
                     onClick={() => onCopyItem(item.id)}
-                    className="p-1 rounded text-zinc-400 hover:text-cyan-300 hover:bg-white/10"
+                    className="p-1 rounded text-zinc-400 hover:text-[#C4B5FD] hover:bg-white/10"
                     title="Copy to PC clipboard"
                   >
                     <ClipboardCopy className="w-3 h-3" />
@@ -197,7 +197,7 @@ export function ClipboardModule({
                     <button
                       type="button"
                       onClick={() => onPushToPhone(item.text, effectivePeerId || null)}
-                      className="p-1 rounded text-zinc-400 hover:text-cyan-300 hover:bg-white/10"
+                      className="p-1 rounded text-zinc-400 hover:text-[#C4B5FD] hover:bg-white/10"
                       title={
                         effectivePeerId
                           ? "Push to selected phone"

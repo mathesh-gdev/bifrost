@@ -671,7 +671,7 @@ fun SettingsScreen(
                                         promptsDirectly = Settings.canDrawOverlays(context)
                                         onPauseOrDispose { }
                                     }
-                                    if (device.unlockEnabled && !promptsDirectly) {
+                                    if (app.bifrost.android.BuildConfig.OVERLAY_SUPPORTED && device.unlockEnabled && !promptsDirectly) {
                                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                             Text(
                                                 stringResource(R.string.unlock_prompt_directly_hint),
@@ -1651,6 +1651,7 @@ private fun WriteSettingsAccess(granted: Boolean) {
 /** Control from the PC: Bifrost's accessibility service, turned on in Android's settings. */
 @Composable
 private fun ControlAccess(on: Boolean) {
+    if (!app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED) return
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

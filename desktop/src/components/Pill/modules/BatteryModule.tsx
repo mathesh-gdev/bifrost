@@ -14,10 +14,10 @@ interface BatteryIndicatorProps {
 }
 
 function getBatteryColor(battery: BatteryInfo, isLow: boolean, isCritical: boolean): string {
-  if (battery.isCharging) return "#22D3EE"; // cyan
-  if (isCritical) return "#ef4444";          // red
-  if (isLow) return "#f59e0b";               // amber
-  return "#ffffff99";                         // white/60
+  if (battery.isCharging) return "#7C5CBF"; // solid logo purple
+  if (isCritical) return "#dc2626";          // solid red
+  if (isLow) return "#d97706";               // solid amber
+  return "#a1a1aa";                          // solid zinc
 }
 
 function BatteryIcon({ battery, isLow, isCritical }: Omit<BatteryIndicatorProps, "showPercent">) {
@@ -73,23 +73,6 @@ export function BatteryIndicator({ battery, isLow, isCritical, showPercent = fal
       exit={idleSlotAnimations.right.exit}
       transition={idleSlotAnimations.transition}
     >
-      {/* Pulsing glow when critical */}
-      <AnimatePresence>
-        {isCritical && (
-          <motion.div
-            className="absolute inset-0 rounded-full pointer-events-none"
-            animate={{
-              boxShadow: [
-                "0 0 0 0 rgba(239, 68, 68, 0.3)",
-                "0 0 8px 2px rgba(239, 68, 68, 0.15)",
-                "0 0 0 0 rgba(239, 68, 68, 0.3)",
-              ],
-            }}
-            transition={{ duration: 2, repeat: Infinity }}
-          />
-        )}
-      </AnimatePresence>
-
       <BatteryIcon battery={battery} isLow={isLow} isCritical={isCritical} />
 
       {/* Percentage text — fades in on hover (pill has already widened by then) */}

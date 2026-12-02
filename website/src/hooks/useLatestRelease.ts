@@ -18,6 +18,8 @@ export interface GitHubReleasePayload {
 export type ReleaseFetchState = "loading" | "ready" | "error";
 
 export const REPO_BASE = "https://github.com/mathesh-gdev/bifrost";
+export const MICROSOFT_STORE_WEB_URL = "https://apps.microsoft.com/detail/9N207SXMCN93";
+export const MICROSOFT_STORE_APP_URL = "ms-windows-store://pdp/?productid=9N207SXMCN93";
 const FALLBACK_WINDOWS_EXE = `${REPO_BASE}/releases/latest/download/Bifrost-setup.exe`;
 const FALLBACK_WINDOWS_MSI = `${REPO_BASE}/releases/latest/download/Bifrost-installer.msi`;
 const FALLBACK_ANDROID_APK = `${REPO_BASE}/releases/latest/download/Bifrost-android.apk`;

@@ -1,5 +1,4 @@
 import { useSystemStats } from "../../../hooks/useSystemStats";
-import { hexToRgba } from "../../../hooks/useAppearance";
 
 interface SystemMonitorProps {
   /** Poll only while true (e.g. the Settings tab is open). */
@@ -48,7 +47,7 @@ function StatBar({ label, percent, valueText, accentColor }: StatBarProps) {
           className="h-full rounded-full transition-[width] duration-500 ease-out"
           style={{
             width: `${pct}%`,
-            background: `linear-gradient(90deg, ${hexToRgba(fill, 0.65)}, ${fill})`,
+            backgroundColor: fill,
           }}
         />
       </div>

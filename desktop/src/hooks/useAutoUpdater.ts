@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { check, type Update, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { isTauriAvailable } from "../lib/tauri";
+import { isTauriAvailable, tauriInvoke } from "../lib/tauri";
 
-export const APP_VERSION = "0.1.8";
+export const APP_VERSION = "1.0.0";
 
 export type UpdateStatus =
   | "idle"
@@ -17,6 +17,7 @@ export type UpdateStatus =
 
 export interface UpdateState {
   currentVersion: string;
+  isStorePackage: boolean;
   status: UpdateStatus;
   availableVersion: string | null;
   releaseNotes: string | null;
@@ -29,6 +30,7 @@ export interface UpdateState {
 }
 
 export function useAutoUpdater(): UpdateState {
+  const [isStorePackage, setIsStorePackage] = useState(false);
   const [status, setStatus] = useState<UpdateStatus>("idle");
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const [releaseNotes, setReleaseNotes] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export function useAutoUpdater(): UpdateState {
   const pendingUpdateRef = useRef<Update | null>(null);
   const isMountedRef = useRef(true);
   const isBusyRef = useRef(false);
+  const isStoreRef = useRef(false);
 
   const closePendingUpdate = useCallback(() => {
     const existing = pendingUpdateRef.current;
@@ -51,7 +54,7 @@ export function useAutoUpdater(): UpdateState {
   const checkForUpdates = useCallback(
     async (options?: { silent?: boolean }) => {
       const silent = options?.silent ?? false;
-      if (!isTauriAvailable()) {
+      if (!isTauriAvailable() || isStoreRef.current) {
         if (!silent && isMountedRef.current) {
           setStatus("up-to-date");
           setError(null);
@@ -107,7 +110,7 @@ export function useAutoUpdater(): UpdateState {
   );
 
   const installUpdate = useCallback(async () => {
-    if (!isTauriAvailable()) return;
+    if (!isTauriAvailable() || isStoreRef.current) return;
     if (isBusyRef.current) return;
 
     let update = pendingUpdateRef.current;
@@ -183,21 +186,40 @@ export function useAutoUpdater(): UpdateState {
       };
     }
 
-    const timer = setTimeout(() => {
-      if (isMountedRef.current) {
-        void checkForUpdates({ silent: true });
-      }
-    }, 3000);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    void tauriInvoke<boolean>("is_msix_packaged", undefined, { silent: true })
+      .then((packaged) => {
+        if (!isMountedRef.current) return;
+        const store = Boolean(packaged);
+        isStoreRef.current = store;
+        setIsStorePackage(store);
+        if (!store) {
+          timer = setTimeout(() => {
+            if (isMountedRef.current && !isStoreRef.current) {
+              void checkForUpdates({ silent: true });
+            }
+          }, 3000);
+        }
+      })
+      .catch(() => {
+        if (!isMountedRef.current) return;
+        timer = setTimeout(() => {
+          if (isMountedRef.current) {
+            void checkForUpdates({ silent: true });
+          }
+        }, 3000);
+      });
 
     return () => {
       isMountedRef.current = false;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       closePendingUpdate();
     };
   }, [checkForUpdates, closePendingUpdate]);
 
   return {
     currentVersion: APP_VERSION,
+    isStorePackage,
     status,
     availableVersion,
     releaseNotes,

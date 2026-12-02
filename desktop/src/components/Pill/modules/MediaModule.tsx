@@ -59,7 +59,7 @@ export function MediaIndicator({ isPlaying }: MediaIndicatorProps) {
           className="w-0.5 rounded-full"
           style={{
             ...gpuLayerHints.transform,
-            backgroundColor: "var(--bifrost-accent, #22D3EE)",
+            backgroundColor: "var(--bifrost-accent, #7C5CBF)",
           }}
           animate={{
             height: isPlaying
@@ -242,7 +242,7 @@ function SeekBar({ timeline, accentColor, onSeek }: SeekBarProps) {
           />
         )}
       </div>
-      <div className="flex justify-between text-[10px] text-white/50">
+      <div className="flex justify-between text-[10px] text-white/50 tabular-nums">
         <span>{formatTime(displayPosition)}</span>
         <span>{formatTime(timeline.durationMs)}</span>
       </div>
@@ -335,7 +335,7 @@ function PlayerIcon({ player }: PlayerIconProps) {
     );
   }
 
-  return <Disc3 className="w-4 h-4 text-cyan-300/80 flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+  return <Disc3 className="w-4 h-4 text-[#A98FE4] flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />;
 }
 
 interface MediaExpandedProps {
@@ -531,7 +531,7 @@ export function MediaExpanded({
                     {player.name}
                   </span>
                   <Play
-                    className="w-3 h-3 text-white/40 group-hover:text-cyan-300 flex-shrink-0 transition-colors"
+                    className="w-3 h-3 text-white/40 group-hover:text-[#A98FE4] flex-shrink-0 transition-colors"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />

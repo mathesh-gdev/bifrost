@@ -479,7 +479,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
     <div className="w-screen h-screen bg-[#09090B] text-zinc-100 flex flex-col select-none">
       {/* Top Bar */}
       <div className="h-10 px-3 border-b border-white/10 bg-[#121216] flex items-center justify-between gap-2">
-        <span className="font-display text-xs tracking-wider text-cyan-400">BIFROST MIRROR</span>
+        <span className="font-display text-xs tracking-wider text-[#A98FE4]">BIFROST MIRROR</span>
         <span className="text-[11px] text-zinc-400 tabular-nums truncate">{status}</span>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           <button
@@ -495,7 +495,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
             onClick={() => void toggleScreenOff()}
             className={`h-7 px-2 rounded border text-[11px] flex items-center gap-1 ${
               screenOff
-                ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-300"
+                ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
                 : "border-white/10 text-zinc-300 hover:bg-white/10"
             }`}
             title="Keep phone physical screen dark while mirroring"
@@ -534,7 +534,7 @@ export function MirrorViewer({ peerId }: { peerId: string }) {
         tabIndex={0}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
-        className="flex-1 min-h-0 flex items-center justify-center p-2 bg-black outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/40"
+        className="flex-1 min-h-0 flex items-center justify-center p-2 bg-black outline-none focus-visible:ring-1 focus-visible:ring-[#7C5CBF]"
       >
         <canvas
           ref={canvasRef}

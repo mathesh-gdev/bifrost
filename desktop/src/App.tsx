@@ -22,6 +22,7 @@ function App() {
   const { settings } = useSettings();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isManualHidden, setIsManualHidden] = useState(false);
+  const [hasActiveCall, setHasActiveCall] = useState(false);
   const fullscreenCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastFullscreenState = useRef(false);
   // NOTE: screen-reader live regions live inside <Pill/> now, wired to the same
@@ -59,6 +60,30 @@ function App() {
 
     listen("bifrost-check-updates", () => {
       if (active) setIsManualHidden(false);
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    void tauriInvoke<{ activeCall?: { state?: string } | null }>("bifrost_get_snapshot", undefined, { silent: true })
+      .then((snap) => {
+        if (active && snap?.activeCall && snap.activeCall.state !== "ended") {
+          setHasActiveCall(true);
+        }
+      })
+      .catch(() => {});
+
+    listen<{ state?: string }>("phone-call-changed", (ev) => {
+      if (!active || !ev.payload) return;
+      setHasActiveCall(ev.payload.state !== "ended");
+    }).then((unlisten) => {
+      if (active) cleanups.push(unlisten);
+      else unlisten();
+    }).catch(() => {});
+
+    listen<{ activeCall?: { state?: string } | null }>("bifrost-state", (ev) => {
+      if (!active || !ev.payload) return;
+      setHasActiveCall(Boolean(ev.payload.activeCall && ev.payload.activeCall.state !== "ended"));
     }).then((unlisten) => {
       if (active) cleanups.push(unlisten);
       else unlisten();
@@ -139,7 +164,7 @@ function App() {
     isFullscreen &&
     !settings.behavior.show_in_fullscreen &&
     !settings.gaming_osd?.enabled;
-  const shouldHide = hideForFullscreen || isManualHidden;
+  const shouldHide = !hasActiveCall && (hideForFullscreen || isManualHidden);
 
   useEffect(() => {
     if (!isTauriAvailable()) return;

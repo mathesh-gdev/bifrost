@@ -150,9 +150,9 @@ export function LinkMirrorModule({
         <div>
           <h3
             className="font-display text-[11px] tracking-wider uppercase"
-            style={{ color: "var(--bifrost-accent, #22D3EE)" }}
+            style={{ color: "var(--bifrost-accent, #7C5CBF)" }}
           >
-            Phone Link & Mirror
+            Phone Link &amp; Mirror
           </h3>
           <p className="text-[11px] text-zinc-400">
             100% local QUIC mesh · Zero cloud
@@ -173,9 +173,9 @@ export function LinkMirrorModule({
             onClick={pairing.active ? onCancelPairing : onStartQrPairing}
             disabled={busy}
             style={{
-              borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
-              backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 15%, transparent)",
-              color: "var(--bifrost-accent, #22D3EE)",
+              borderColor: "var(--bifrost-accent, #7C5CBF)",
+              backgroundColor: "#271E3B",
+              color: "#E9D5FF",
             }}
             className="h-7 px-2.5 rounded-md border flex items-center gap-1 text-[11px] font-medium transition-opacity hover:opacity-90"
           >
@@ -205,14 +205,14 @@ export function LinkMirrorModule({
         <motion.div
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-lg border border-cyan-400/30 bg-[#121216] p-3 flex flex-col items-center gap-2"
+          className="rounded-lg border border-[#7C5CBF] bg-[#121216] p-3 flex flex-col items-center gap-2"
         >
           {pairing.sasCode ? (
             <>
               <span className="text-[11px] text-zinc-400">
                 Verify this 6-digit code matches on your phone
               </span>
-              <div className="font-mono text-2xl font-bold tracking-[0.25em] text-cyan-400 tabular-nums py-1">
+              <div className="font-mono text-2xl font-bold tracking-[0.25em] text-[#C4B5FD] tabular-nums py-1">
                 {pairing.sasCode}
               </div>
               <div className="flex gap-2 w-full">
@@ -229,7 +229,7 @@ export function LinkMirrorModule({
                   type="button"
                   disabled={busy}
                   onClick={() => onConfirmSas(true)}
-                  className="flex-1 h-8 rounded-md bg-cyan-400/20 border border-cyan-400/40 hover:bg-cyan-400/30 disabled:opacity-50 text-cyan-300 text-[11px] font-medium flex items-center justify-center gap-1"
+                  className="flex-1 h-8 rounded-md bg-[#7C5CBF] border border-[#7C5CBF] hover:bg-[#6A4CA8] disabled:opacity-50 text-white text-[11px] font-medium flex items-center justify-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Codes Match
@@ -258,7 +258,7 @@ export function LinkMirrorModule({
                   >
                     {copiedUri ? (
                       <>
-                        <Check className="w-3 h-3 text-cyan-400" strokeWidth={2} />
+                        <Check className="w-3 h-3 text-[#C4B5FD]" strokeWidth={2} />
                         Copied
                       </>
                     ) : (
@@ -273,7 +273,7 @@ export function LinkMirrorModule({
             </>
           ) : (
             <div className="py-3 flex flex-col items-center gap-2 text-center">
-              <Loader2 className="w-5 h-5 text-cyan-400 animate-spin" strokeWidth={1.75} />
+              <Loader2 className="w-5 h-5 text-[#C4B5FD] animate-spin" strokeWidth={1.75} />
               <div className="text-[12px] font-medium text-zinc-200">
                 Waiting for phone response...
               </div>
@@ -314,9 +314,9 @@ export function LinkMirrorModule({
                     <div
                       className={`w-2 h-2 rounded-full flex-shrink-0 ${
                         peer.online
-                          ? "bg-cyan-400"
+                          ? "bg-[#7C5CBF]"
                           : isConnecting
-                          ? "bg-amber-400"
+                          ? "bg-amber-500"
                           : "bg-zinc-600"
                       }`}
                     />
@@ -351,7 +351,7 @@ export function LinkMirrorModule({
                         title="Refresh connection to this phone"
                       >
                         <RefreshCw
-                          className={`w-3 h-3 ${isReconnectingThis ? "animate-spin text-cyan-400" : ""}`}
+                          className={`w-3 h-3 ${isReconnectingThis ? "animate-spin text-[#C4B5FD]" : ""}`}
                           strokeWidth={1.75}
                         />
                         {isReconnectingThis ? "Refreshing..." : "Reconnect"}
@@ -377,8 +377,8 @@ export function LinkMirrorModule({
                       }
                       className={`h-8 w-full rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 border transition-colors ${
                         isMirroringThis
-                          ? "border-amber-400/40 bg-amber-400/15 text-amber-300 hover:bg-amber-400/25"
-                          : "border-cyan-400/40 bg-cyan-400/15 text-cyan-300 hover:bg-cyan-400/25"
+                          ? "border-amber-600 bg-[#3A270B] text-amber-200 hover:bg-[#4D340F]"
+                          : "border-[#7C5CBF] bg-[#7C5CBF] text-white hover:bg-[#6A4CA8]"
                       }`}
                     >
                       <MonitorSmartphone className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -390,7 +390,7 @@ export function LinkMirrorModule({
                       onClick={() => onSetRemoteInput(peer.id, !peer.remoteInputAllowed)}
                       className={`h-7 w-full rounded-md text-[11px] font-medium flex items-center justify-between px-2.5 border transition-colors ${
                         peer.remoteInputAllowed
-                          ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20"
+                          ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF] hover:bg-[#32264C]"
                           : "border-white/10 bg-[#09090B] text-zinc-400 hover:text-zinc-200 hover:border-white/20"
                       }`}
                       title="Allow this phone to use its touchpad and keyboard to control this PC"
@@ -415,7 +415,7 @@ export function LinkMirrorModule({
                             type="checkbox"
                             checked={mirrorWithSound}
                             onChange={(e) => setMirrorWithSound(e.target.checked)}
-                            className="accent-cyan-400 w-3 h-3"
+                            className="accent-[#7C5CBF] w-3 h-3"
                           />
                           <Volume2 className="w-3 h-3" strokeWidth={1.75} />
                           Mirror Sound
@@ -506,7 +506,7 @@ export function LinkMirrorModule({
                           }}
                           className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1.5 transition-colors ${
                             pcMirrorActive
-                              ? "border-cyan-400/45 bg-cyan-400/15 text-cyan-300"
+                              ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
                               : "border-white/10 bg-[#09090B] text-zinc-300 hover:bg-white/10"
                           }`}
                         >
@@ -527,7 +527,7 @@ export function LinkMirrorModule({
                           }}
                           className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1.5 transition-colors ${
                             phoneSpeakerActive
-                              ? "border-cyan-400/45 bg-cyan-400/15 text-cyan-300"
+                              ? "border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF]"
                               : "border-white/10 bg-[#09090B] text-zinc-300 hover:bg-white/10"
                           }`}
                         >
@@ -553,7 +553,7 @@ export function LinkMirrorModule({
                           }}
                           className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1.5 transition-colors ${
                             webcamActive
-                              ? "border-emerald-400/45 bg-emerald-400/15 text-emerald-300"
+                              ? "border-emerald-600 bg-[#123328] text-emerald-200"
                               : "border-white/10 bg-[#09090B] text-zinc-300 hover:bg-white/10"
                           }`}
                         >
@@ -574,7 +574,7 @@ export function LinkMirrorModule({
                           }}
                           className={`h-7 px-2 rounded-md border text-[10px] font-medium flex items-center gap-1.5 transition-colors ${
                             micActive
-                              ? "border-amber-400/45 bg-amber-400/15 text-amber-300"
+                              ? "border-amber-600 bg-[#3A270B] text-amber-200"
                               : "border-white/10 bg-[#09090B] text-zinc-300 hover:bg-white/10"
                           }`}
                         >
@@ -608,7 +608,7 @@ export function LinkMirrorModule({
                     type="button"
                     disabled={Boolean(reconnectingPeerId)}
                     onClick={() => void handleReconnect(peer.id)}
-                    className="h-8 w-full rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 border border-cyan-400/35 bg-cyan-400/10 hover:bg-cyan-400/20 disabled:opacity-50 text-cyan-300 transition-colors"
+                    className="h-8 w-full rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 border border-[#7C5CBF] bg-[#271E3B] hover:bg-[#32264C] disabled:opacity-50 text-[#E9D5FF] transition-colors"
                     title="Try connecting to this phone again"
                   >
                     <RefreshCw
@@ -640,14 +640,14 @@ export function LinkMirrorModule({
               className="rounded-md border border-white/10 bg-[#121216] px-2.5 py-1.5 flex items-center justify-between"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Wifi className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
+                <Wifi className="w-3.5 h-3.5 text-[#A98FE4] flex-shrink-0" />
                 <span className="text-[11px] text-zinc-200 truncate">{dev.name}</span>
               </div>
               <button
                 type="button"
                 disabled={busy || pairing.active}
                 onClick={() => onPairNearby(dev.id)}
-                className="px-2 py-1 rounded bg-white/10 hover:bg-cyan-400/20 disabled:opacity-40 text-cyan-300 text-[10px] font-medium"
+                className="px-2 py-1 rounded bg-[#7C5CBF] hover:bg-[#6A4CA8] disabled:opacity-40 text-white text-[10px] font-medium"
               >
                 Pair
               </button>

@@ -2,6 +2,20 @@
 
 All notable changes to Bifrost.
 
+## 1.0.0
+
+### Added
+- **Always-Visible Desktop Call HUD**: Incoming and outgoing phone calls now always surface on Windows (even over fullscreen apps or when the island is tucked or expanded), displaying caller name, phone number, live call duration, Accept/Silence/Decline actions, Quick SMS reply, and active call controls (End Call, PC Audio, Mute, Speaker, and Hold).
+- **Gaming OSD in Quick Settings**: Added the Gaming OSD Mode toggle and quick metric switches (FPS, Frametime, GPU, CPU, Temps, RAM) directly inside the island's Settings tab.
+- **Banking-Safe Android Companion Flavor**: Added a `bankingSafe` Android release build (`Bifrost-android.apk`) that removes Accessibility Service, overlay, and self-install permissions flagged by Indian UPI apps (GPay, PhonePe, Paytm), alongside a `full` build (`Bifrost-full-android.apk`) and pre-seeded UPI package defaults in Banking Pause.
+- **Microsoft Store Packaging Support**: Added MSIX packaging (`YoZiInteractive.BifrostIsland`) and automatic Store-package updater suppression via `GetCurrentPackageFullName`.
+
+### Changed
+- **Solid Logo-Purple Design**: Stripped all neon glows, gradients, and cyan accents across the desktop UI in favor of flat solid surfaces and the solid Bifrost logo purple (`#7C5CBF`) accent.
+
+### Fixed
+- **Desktop Call Visibility (`call.show`)**: Added missing `call.show` and `contacts.show` capabilities to the Windows node configuration so Android reliably streams incoming and outgoing call states to the desktop island.
+
 ## 0.1.8
 
 ### Added

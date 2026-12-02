@@ -9,6 +9,7 @@ import {
   AlertCircle,
   Keyboard,
   User,
+  Activity,
 } from "lucide-react";
 import { tauriInvoke } from "../../../lib/tauri";
 import type { VolumeInfo } from "../../../hooks/useVolume";
@@ -17,7 +18,7 @@ import type { AudioDevice } from "../../../hooks/useAudioDevices";
 import type { AudioSession } from "../../../hooks/usePerAppMixer";
 import type { AppearanceSettings } from "../../../hooks/useAppearance";
 import { ACCENT_PRESETS } from "../../../hooks/useAppearance";
-import type { LayoutSettingsData } from "../../../hooks/useSettings";
+import type { GamingOsdSettingsData, LayoutSettingsData } from "../../../hooks/useSettings";
 import type { UpdateState } from "../../../hooks/useAutoUpdater";
 import { PerAppMixer } from "./PerAppMixer";
 import { AppearanceModule } from "./AppearanceModule";
@@ -121,7 +122,7 @@ export function VolumeSlider({ volume, onVolumeChange, onMuteToggle }: VolumeSli
             className="h-full rounded-full"
             style={{
               width: `${displayLevel}%`,
-              backgroundColor: "var(--bifrost-accent, #22D3EE)",
+              backgroundColor: "var(--bifrost-accent, #7C5CBF)",
             }}
             animate={{ width: `${displayLevel}%` }}
             transition={{ duration: isDragging ? 0 : 0.1 }}
@@ -310,7 +311,7 @@ export function ToggleSwitch({ enabled, onToggle, label, description, compact = 
       <motion.button
         type="button"
         className={`w-9 h-4 rounded-full p-0.5 transition-colors flex-shrink-0 ${
-          enabled ? "bg-cyan-400/75" : "bg-white/10"
+          enabled ? "bg-[#7C5CBF]" : "bg-white/10"
         }`}
         aria-label={`${label}: ${enabled ? "enabled" : "disabled"}`}
         aria-pressed={enabled}
@@ -433,7 +434,7 @@ function DeviceSelector({ devices, currentDevice }: DeviceSelectorProps) {
                 onClick={() => setIsOpen(false)}
                 aria-label={`${device.name}${device.isDefault ? " currently default output" : ""}`}
               >
-                <span className={`flex-shrink-0 ${device.isDefault ? "text-cyan-400" : "text-white/70"}`}>
+                <span className={`flex-shrink-0 ${device.isDefault ? "text-[#C4B5FD]" : "text-white/70"}`}>
                   {getDeviceIcon(device.name)}
                 </span>
                 <span 
@@ -445,7 +446,7 @@ function DeviceSelector({ devices, currentDevice }: DeviceSelectorProps) {
                   {device.name}
                 </span>
                 {device.isDefault && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-cyan-400/80">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-[#C4B5FD]">
                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                   </svg>
                 )}
@@ -528,6 +529,8 @@ interface QuickSettingsProps {
   updater?: UpdateState;
   layoutSettings?: LayoutSettingsData;
   onLayoutChange?: (patch: Partial<LayoutSettingsData>) => void;
+  gamingOsd?: GamingOsdSettingsData;
+  onGamingOsdChange?: (patch: Partial<GamingOsdSettingsData>) => void;
   onTuckIsland?: () => void;
   appearance: AppearanceControls;
   motionSettings?: MotionSettings;
@@ -565,6 +568,8 @@ export function QuickSettings({
   updater,
   layoutSettings,
   onLayoutChange,
+  gamingOsd,
+  onGamingOsdChange,
   onTuckIsland,
   appearance,
   motionSettings,
@@ -675,7 +680,7 @@ export function QuickSettings({
             </span>
             <span
               className={`inline-flex items-center w-8 h-4 rounded-full p-0.5 transition-colors ${
-                showMixer ? "bg-cyan-400/75" : "bg-white/10"
+                showMixer ? "bg-[#7C5CBF]" : "bg-white/10"
               }`}
             >
               <motion.span
@@ -786,7 +791,7 @@ export function QuickSettings({
                   }
                   className={`flex-1 text-[10px] py-1 rounded capitalize transition-colors border ${
                     active
-                      ? "bg-cyan-400/20 text-cyan-200 border-cyan-400/40 font-medium"
+                      ? "bg-[#271E3B] text-[#E9D5FF] border-[#7C5CBF] font-medium"
                       : "bg-white/5 text-white/60 border-white/10 hover:text-white hover:bg-white/10"
                   }`}
                 >
@@ -835,7 +840,7 @@ export function QuickSettings({
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[9px] text-white/60"
                 title="Settings tab stays visible so you can always access preferences"
               >
-                <Lock className="w-2.5 h-2.5 text-cyan-300/80" strokeWidth={1.75} aria-hidden="true" />
+                <Lock className="w-2.5 h-2.5 text-[#C4B5FD]" strokeWidth={1.75} aria-hidden="true" />
                 <span>Settings: Always On</span>
               </span>
             </div>
@@ -929,7 +934,7 @@ export function QuickSettings({
               <span>Your Name</span>
             </label>
             {nameSavedFlash && (
-              <span className="text-[10px] text-cyan-300">Saved</span>
+              <span className="text-[10px] text-[#C4B5FD]">Saved</span>
             )}
           </div>
           <div className="flex items-center gap-1.5">
@@ -948,13 +953,13 @@ export function QuickSettings({
                 }
               }}
               placeholder="Enter your name"
-              className="flex-1 h-7 px-2 rounded bg-[#09090B] border border-white/15 text-[11px] text-white placeholder:text-white/35 focus:outline-none focus:border-cyan-400/60"
+              className="flex-1 h-7 px-2 rounded bg-[#09090B] border border-white/15 text-[11px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#7C5CBF]"
             />
             {onUserNameChange && nameDraft.trim() !== userName.trim() && (
               <button
                 type="button"
                 onClick={commitUserName}
-                className="h-7 px-2.5 rounded bg-cyan-400/75 text-[#09090B] text-[10px] font-semibold hover:bg-cyan-300 transition-colors"
+                className="h-7 px-2.5 rounded bg-[#7C5CBF] text-white text-[10px] font-semibold hover:bg-[#6A4CA8] transition-colors"
               >
                 Save
               </button>
@@ -984,7 +989,7 @@ export function QuickSettings({
                   onClick={() => onToggleShortcutChange?.(shortcut)}
                   className={`px-2 py-1 rounded text-[10px] transition-colors border tabular-nums ${
                     active
-                      ? "bg-cyan-400/20 text-cyan-200 border-cyan-400/40 font-medium"
+                      ? "bg-[#271E3B] text-[#E9D5FF] border-[#7C5CBF] font-medium"
                       : "bg-white/5 text-white/65 border-white/10 hover:text-white hover:bg-white/10"
                   }`}
                 >
@@ -995,6 +1000,53 @@ export function QuickSettings({
           </div>
         </div>
       </div>
+
+      {/* Gaming OSD Mode Quick Toggle */}
+      {gamingOsd && onGamingOsdChange && (
+        <div className="flex flex-col gap-2 rounded-lg bg-white/5 border border-white/10 p-2">
+          <div className="flex items-center gap-1.5 text-white/85 text-[11px] uppercase tracking-wider font-medium">
+            <Activity className="w-3.5 h-3.5 text-[#C4B5FD]" strokeWidth={1.75} aria-hidden="true" />
+            <span>Gaming OSD</span>
+          </div>
+          <ToggleSwitch
+            enabled={gamingOsd.enabled}
+            onToggle={() => onGamingOsdChange({ enabled: !gamingOsd.enabled })}
+            label="Gaming OSD Mode"
+            description="Transparent live FPS, GPU, CPU & RAM overlay"
+          />
+          {gamingOsd.enabled && (
+            <div className="flex flex-wrap gap-1 pt-1 border-t border-white/5">
+              {(
+                [
+                  { key: "show_fps", label: "FPS" },
+                  { key: "show_frametime", label: "Frametime" },
+                  { key: "show_gpu", label: "GPU" },
+                  { key: "show_cpu", label: "CPU" },
+                  { key: "show_temps", label: "Temps" },
+                  { key: "show_ram", label: "RAM" },
+                ] as const
+              ).map(({ key, label }) => {
+                const active = gamingOsd[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onGamingOsdChange({ [key]: !active })}
+                    className={`px-2 py-0.5 rounded text-[10px] border transition-colors ${
+                      active
+                        ? "bg-[#271E3B] border-[#7C5CBF] text-[#E9D5FF] font-medium"
+                        : "bg-white/5 border-white/10 text-white/55 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {onTimeFormatChange && (
         <div className="flex items-center justify-between gap-2 px-1 py-1">
@@ -1019,7 +1071,7 @@ export function QuickSettings({
                   aria-pressed={active}
                   className={`px-2 py-0.5 text-[10px] rounded transition-colors tabular-nums ${
                     active
-                      ? "bg-cyan-400/25 text-cyan-200 font-medium"
+                      ? "bg-[#7C5CBF] text-white font-medium"
                       : "text-white/60 hover:text-white"
                   }`}
                 >
@@ -1054,24 +1106,36 @@ export function QuickSettings({
           <div className="flex flex-col min-w-0">
             <span className="text-white/90 text-[12px] font-medium">Software Updates</span>
             <span className="text-white/50 text-[10px] tabular-nums">
-              Current version: v{updater?.currentVersion ?? "0.1.8"}
+              Current version: v{updater?.currentVersion ?? "1.0.0"}
             </span>
           </div>
-          {updater && (updater.status === "idle" || updater.status === "up-to-date" || updater.status === "error") && (
-            <button
-              type="button"
-              onClick={() => void updater.checkForUpdates()}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 border border-white/10 text-[10px] text-white/90 font-medium transition-colors"
-            >
-              <RefreshCw className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-              <span>{updater.status === "error" ? "Retry" : "Check for Updates"}</span>
-            </button>
+          {updater?.isStorePackage ? (
+            <span className="text-[10px] text-white/60 px-2 py-1 rounded bg-white/5 border border-white/10">
+              Microsoft Store
+            </span>
+          ) : (
+            updater &&
+            (updater.status === "idle" || updater.status === "up-to-date" || updater.status === "error") && (
+              <button
+                type="button"
+                onClick={() => void updater.checkForUpdates()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 border border-white/10 text-[10px] text-white/90 font-medium transition-colors"
+              >
+                <RefreshCw className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                <span>{updater.status === "error" ? "Retry" : "Check for Updates"}</span>
+              </button>
+            )
           )}
         </div>
+        {updater?.isStorePackage && (
+          <span className="text-[10px] text-white/55">
+            Updates are delivered automatically through the Microsoft Store.
+          </span>
+        )}
 
         {updater?.status === "checking" && (
           <div className="flex items-center gap-1.5 text-[11px] text-white/70 py-0.5">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-300" strokeWidth={1.75} aria-hidden="true" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C4B5FD]" strokeWidth={1.75} aria-hidden="true" />
             <span>Checking for updates...</span>
           </div>
         )}
@@ -1086,13 +1150,13 @@ export function QuickSettings({
         {updater?.status === "available" && (
           <div className="flex flex-col gap-1.5 pt-1 border-t border-white/5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-cyan-200 font-medium tabular-nums">
+              <span className="text-[11px] text-[#E9D5FF] font-medium tabular-nums">
                 Version v{updater.availableVersion} is ready
               </span>
               <button
                 type="button"
                 onClick={() => void updater.installUpdate()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-400/80 hover:bg-cyan-300 text-[#09090B] text-[10px] font-semibold transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#7C5CBF] hover:bg-[#6A4CA8] text-white text-[10px] font-semibold transition-colors"
               >
                 <Download className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
                 <span>Update &amp; Restart</span>
@@ -1117,12 +1181,12 @@ export function QuickSettings({
                   : "Restarting Bifrost..."}
               </span>
               {updater.progress !== null && (
-                <span className="tabular-nums text-cyan-300">{updater.progress}%</span>
+                <span className="tabular-nums text-[#C4B5FD]">{updater.progress}%</span>
               )}
             </div>
             <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
               <motion.div
-                className="h-full rounded-full bg-cyan-400/80"
+                className="h-full rounded-full bg-[#7C5CBF]"
                 initial={{ width: 0 }}
                 animate={{ width: `${updater.progress ?? 100}%` }}
                 transition={{ duration: 0.15 }}

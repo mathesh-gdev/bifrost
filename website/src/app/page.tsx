@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowDown,
   BellRing,
@@ -355,6 +356,12 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
+            <Link
+              href="/privacy"
+              className="hover:text-white transition-colors"
+            >
+              Privacy Policy
+            </Link>
             <a
               href="https://github.com/mathesh-gdev/bifrost"
               target="_blank"

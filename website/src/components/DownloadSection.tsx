@@ -7,9 +7,14 @@ import {
   ExternalLink,
   RefreshCw,
   ShieldCheck,
+  ShoppingBag,
   Smartphone,
 } from "lucide-react";
-import { useLatestRelease } from "@/hooks/useLatestRelease";
+import {
+  MICROSOFT_STORE_APP_URL,
+  MICROSOFT_STORE_WEB_URL,
+  useLatestRelease,
+} from "@/hooks/useLatestRelease";
 
 function formatSizeMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -108,36 +113,56 @@ export function DownloadSection() {
               </span>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-5 flex flex-col gap-3">
               <a
-                href={exeUrl}
-                download
+                href={MICROSOFT_STORE_WEB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="min-h-[48px] px-4 py-3 rounded-md bg-cyan-400 text-zinc-950 font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-cyan-300 transition-colors"
               >
-                <Download className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-                <span>Download Setup (.exe)</span>
+                <ShoppingBag className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                <span>Get from Microsoft Store (Recommended)</span>
+                <ExternalLink className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
               </a>
 
-              <a
-                href={msiUrl}
-                download
-                className="min-h-[48px] px-4 py-3 rounded-md border border-white/15 bg-[#0A0A0A] text-zinc-100 font-medium text-sm inline-flex items-center justify-center gap-2 hover:border-white/30 hover:bg-[#17171C] transition-colors tabular-nums"
-              >
-                <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>
-                  Download MSI {msiSizeBytes ? `(${formatSizeMb(msiSizeBytes)})` : ""}
-                </span>
-              </a>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a
+                  href={exeUrl}
+                  download
+                  className="min-h-[48px] px-4 py-3 rounded-md border border-white/15 bg-[#0A0A0A] text-zinc-100 font-medium text-sm inline-flex items-center justify-center gap-2 hover:border-white/30 hover:bg-[#17171C] transition-colors"
+                >
+                  <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Direct Setup (.exe)</span>
+                </a>
+
+                <a
+                  href={msiUrl}
+                  download
+                  className="min-h-[48px] px-4 py-3 rounded-md border border-white/15 bg-[#0A0A0A] text-zinc-100 font-medium text-sm inline-flex items-center justify-center gap-2 hover:border-white/30 hover:bg-[#17171C] transition-colors tabular-nums"
+                >
+                  <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    Direct MSI {msiSizeBytes ? `(${formatSizeMb(msiSizeBytes)})` : ""}
+                  </span>
+                </a>
+              </div>
             </div>
           </div>
 
           <div className="rounded-md border border-white/10 bg-[#0A0A0A] p-3.5 text-xs text-zinc-400 space-y-1.5">
             <p className="text-zinc-200 font-medium flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-cyan-400" strokeWidth={1.75} aria-hidden="true" />
-              Windows SmartScreen &amp; Updates
+              Microsoft Store &amp; SmartScreen
             </p>
             <p>
-              If Windows SmartScreen prompts on first download before Microsoft Store signing completes, click <strong className="text-zinc-200">More info</strong> then <strong className="text-zinc-200">Run anyway</strong>. Once installed, Bifrost checks updates safely in the background.
+              Installing from the{" "}
+              <a
+                href={MICROSOFT_STORE_APP_URL}
+                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+              >
+                Microsoft Store app
+              </a>{" "}
+              is Microsoft-signed with zero SmartScreen warning and automatic Store updates. Direct GitHub `.exe`/`.msi` installers may prompt SmartScreen (<strong className="text-zinc-200">More info</strong> → <strong className="text-zinc-200">Run anyway</strong>).
             </p>
           </div>
         </div>

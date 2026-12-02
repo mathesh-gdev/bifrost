@@ -15,18 +15,18 @@ export interface AppearanceSettings {
 export const APPEARANCE_DEFAULTS: AppearanceSettings = {
   mode: "island",
   opacity: 94,
-  accentColor: "#22D3EE",
+  accentColor: "#7C5CBF",
   useAlbumAccent: true,
 };
 
 export const ACCENT_PRESETS = [
-  { name: "Cyan", value: "#22D3EE" },
-  { name: "Amber", value: "#F59E0B" },
-  { name: "Violet", value: "#A78BFA" },
-  { name: "Blue", value: "#3B82F6" },
-  { name: "Rose", value: "#F43F5E" },
-  { name: "Orange", value: "#F97316" },
-  { name: "White", value: "#FAFAFA" },
+  { name: "Bifrost Purple", value: "#7C5CBF" },
+  { name: "Royal Blue", value: "#2563EB" },
+  { name: "Teal", value: "#0D9488" },
+  { name: "Emerald", value: "#059669" },
+  { name: "Amber", value: "#D97706" },
+  { name: "Crimson", value: "#DC2626" },
+  { name: "White", value: "#F4F4F5" },
 ];
 
 export function hexToRgba(hex: string, alpha: number): string {
@@ -34,6 +34,17 @@ export function hexToRgba(hex: string, alpha: number): string {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Returns crisp dark or light foreground text color for solid accent backgrounds. */
+export function getAccentContrastText(hex: string): "#09090B" | "#FFFFFF" {
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#FFFFFF";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? "#09090B" : "#FFFFFF";
 }
 
 // Migrate old localStorage settings to Rust backend on first load
@@ -86,7 +97,7 @@ export function useAppearance() {
           setSaved(merged);
           // Save migrated data to Rust backend
           const fullSettings = loaded || {
-            appearance: { mode: "island", opacity: 94, accent_color: "#22D3EE", use_album_accent: true },
+            appearance: { mode: "island", opacity: 94, accent_color: "#7C5CBF", use_album_accent: true },
             motion: { animation_speed: 1.0, reduced_motion_override: "system" },
             behavior: { launch_at_startup: false, pause_other_sessions: false },
             timer: { last_custom_label: "", last_custom_minutes: 25 },

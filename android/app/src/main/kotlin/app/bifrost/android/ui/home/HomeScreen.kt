@@ -499,12 +499,12 @@ fun HomeScreen(
                     primaryActionLabel = stringResource(R.string.action_stop),
                     onPrimaryAction = onStopMirror,
                     // Nothing to control without the screen.
-                    secondaryActionLabel = if (!controlReady && !mirrorSession.soundOnly) {
+                    secondaryActionLabel = if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED && !controlReady && !mirrorSession.soundOnly) {
                         stringResource(R.string.mirror_allow_pc_control)
                     } else {
                         null
                     },
-                    onSecondaryAction = if (!controlReady) {
+                    onSecondaryAction = if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED && !controlReady) {
                         { runCatching { context.startActivity(InputService.settingsIntent()) } }
                     } else {
                         null
@@ -676,7 +676,7 @@ fun HomeScreen(
                 ) { ask.launch(LocalNetwork.PERMISSION) }
             }
         }
-        if (state.remoteInputRequested && !state.inputAccess && !state.elevated) {
+        if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED && state.remoteInputRequested && !state.inputAccess && !state.elevated) {
             item(key = "remote_input_requested", contentType = "setup") {
                 val context = LocalContext.current
                 SetupCard(
@@ -1303,7 +1303,8 @@ private fun PermissionsSetupCard(
                         }
                     }
                 }
-                if (!state.inputAccess &&
+                if (app.bifrost.android.BuildConfig.ACCESSIBILITY_SUPPORTED &&
+                    !state.inputAccess &&
                     !state.hasElevatedCapability(app.bifrost.services.client.BifrostServiceContract.CAP_INPUT_INJECTION)
                 ) {
                     SetupCard(

@@ -96,6 +96,23 @@ android {
         aidl = true
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("bankingSafe") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "SELF_UPDATE_SUPPORTED", "false")
+            buildConfigField("boolean", "ACCESSIBILITY_SUPPORTED", "false")
+            buildConfigField("boolean", "OVERLAY_SUPPORTED", "false")
+        }
+        create("full") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE_SUPPORTED", "true")
+            buildConfigField("boolean", "ACCESSIBILITY_SUPPORTED", "true")
+            buildConfigField("boolean", "OVERLAY_SUPPORTED", "true")
+        }
+    }
+
 }
 
 composeCompiler {

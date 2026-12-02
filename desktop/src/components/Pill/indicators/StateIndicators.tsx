@@ -14,10 +14,10 @@ interface StateIndicatorsProps {
 }
 
 const STATE_COLORS: Record<string, string> = {
-  timer_running: "var(--bifrost-accent, #22D3EE)",
-  timer_alert: "#ef4444",   // Red
-  media: "var(--bifrost-accent, #3b82f6)",
-  notification: "#f59e0b",  // Amber
+  timer_running: "var(--bifrost-accent, #7C5CBF)",
+  timer_alert: "#dc2626",   // Solid red
+  media: "var(--bifrost-accent, #7C5CBF)",
+  notification: "#d97706",  // Solid amber
 };
 
 // Accessible labels (WCAG 1.4.1) so state is not conveyed by color alone.
@@ -58,14 +58,7 @@ export function StateIndicators({ states, position = "right", compactTop = false
             initial={{ scale: 0, opacity: 0 }}
             animate={{
               scale: 1,
-              opacity: 0.85,
-              // Pulse for alert states
-              ...(state.type === "timer_alert" && {
-                boxShadow: [
-                  "0 0 0 0 rgba(239, 68, 68, 0.4)",
-                  "0 0 0 4px rgba(239, 68, 68, 0)",
-                ],
-              }),
+              opacity: state.type === "timer_alert" ? [0.65, 1, 0.65] : 0.9,
             }}
             exit={{ scale: 0, opacity: 0 }}
             transition={{
@@ -74,7 +67,7 @@ export function StateIndicators({ states, position = "right", compactTop = false
               damping: 28,
               delay: index * 0.04,
               ...(state.type === "timer_alert" && {
-                boxShadow: { duration: 1, repeat: Infinity },
+                opacity: { duration: 1.2, repeat: Infinity },
               }),
             }}
           />
@@ -101,7 +94,7 @@ export function MediaIndicator({ isPlaying, accentColor }: MediaIndicatorProps) 
           key={i}
           className="w-0.5 rounded-full"
           style={{
-            backgroundColor: accentColor ?? "var(--bifrost-accent, #22D3EE)",
+            backgroundColor: accentColor ?? "var(--bifrost-accent, #7C5CBF)",
           }}
           animate={{
             height: isPlaying
@@ -146,8 +139,8 @@ export function TimerMiniProgress({
   accentColor,
 }: TimerMiniProgressProps) {
   const strokeColor = isPaused
-    ? "#f59e0b"
-    : accentColor ?? "var(--bifrost-accent, #22D3EE)";
+    ? "#d97706"
+    : accentColor ?? "var(--bifrost-accent, #7C5CBF)";
   const strokeWidth = 2;
   const padding = 1;
   const fallbackRadius = useTransform(height, (h) => Math.max(0, h / 2 - padding));
@@ -246,9 +239,6 @@ export function TimerMiniProgress({
             strokeLinecap="round"
             strokeDasharray={perimeter}
             strokeDashoffset={dashOffset}
-            style={{
-              filter: `drop-shadow(0 0 2px color-mix(in srgb, ${strokeColor} 35%, transparent))`,
-            }}
           />
         </>
       ) : (
@@ -275,9 +265,6 @@ export function TimerMiniProgress({
             strokeLinecap="round"
             strokeDasharray={perimeter}
             strokeDashoffset={dashOffset}
-            style={{
-              filter: `drop-shadow(0 0 2px color-mix(in srgb, ${strokeColor} 35%, transparent))`,
-            }}
           />
         </>
       )}

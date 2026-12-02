@@ -350,7 +350,8 @@ class AppUpdater(context: Context) {
     }
 
     /** Whether this app may install apps (the user allows it once, in Settings). */
-    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
+    fun canInstall(): Boolean =
+        BuildConfig.SELF_UPDATE_SUPPORTED && context.packageManager.canRequestPackageInstalls()
 
     /** Android's screen where the user lets Bifrost install updates. */
     fun allowInstallsIntent(): Intent =
@@ -363,6 +364,10 @@ class AppUpdater(context: Context) {
      * continues by itself once they come back ([onAppResumed]).
      */
     fun requestInstall(update: Update): Intent? {
+        if (!BuildConfig.SELF_UPDATE_SUPPORTED) {
+            return Intent(Intent.ACTION_VIEW, update.notesUrl.toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         if (!canInstall()) {
             _state.value = State.NeedsPermission(update)
             return allowInstallsIntent()
@@ -373,12 +378,14 @@ class AppUpdater(context: Context) {
 
     /** The app is in front again: carries on an update the user was allowing. */
     fun onAppResumed() {
+        if (!BuildConfig.SELF_UPDATE_SUPPORTED) return
         val waiting = (_state.value as? State.NeedsPermission)?.update ?: return
         if (canInstall()) scope.launch { install(waiting) }
     }
 
     /** Downloads, checks and hands the update to Android's installer. */
     suspend fun install(update: Update, automatic: Boolean = false) {
+        if (!BuildConfig.SELF_UPDATE_SUPPORTED) return
         if (!busy.tryLock()) return
         try {
             prefs.edit { putBoolean(LAST_AUTOMATIC, automatic) }

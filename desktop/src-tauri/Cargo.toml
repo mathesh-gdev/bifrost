@@ -1,6 +1,6 @@
 [package]
 name = "bifrost-desktop"
-version = "0.1.8"
+version = "1.0.0"
 description = "Bifrost — Local-first Windows Dynamic Island and Phone Link companion"
 authors = ["Bifrost contributors"]
 edition = "2024"
@@ -64,6 +64,7 @@ features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_Shell",
   "Win32_Storage_FileSystem",
+  "Win32_Storage_Packaging_Appx",
   "Media",
   "Media_Control",
   "Foundation",

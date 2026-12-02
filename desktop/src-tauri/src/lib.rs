@@ -298,7 +298,7 @@ pub struct AppSettings {
 
 fn default_mode() -> String { "island".to_string() }
 fn default_opacity() -> u32 { 94 }
-fn default_accent_color() -> String { "#22D3EE".to_string() }
+fn default_accent_color() -> String { "#7C5CBF".to_string() }
 fn default_animation_speed() -> f64 { 1.0 }
 fn default_reduced_motion() -> String { "system".to_string() }
 fn default_custom_minutes() -> u32 { 25 }
@@ -2087,11 +2087,6 @@ fn get_current_session() -> Result<GlobalSystemMediaTransportControlsSession, St
 }
 
 #[cfg(target_os = "windows")]
-fn timespan_to_ms(duration: windows::Foundation::TimeSpan) -> u64 {
-    if duration.Duration <= 0 { 0 } else { (duration.Duration / 10_000) as u64 }
-}
-
-#[cfg(target_os = "windows")]
 fn repeat_mode_to_string(mode: MediaPlaybackAutoRepeatMode) -> String {
     if mode == MediaPlaybackAutoRepeatMode::Track {
         "track".to_string()
@@ -2109,19 +2104,60 @@ fn repeat_mode_to_string(mode: MediaPlaybackAutoRepeatMode) -> String {
 #[cfg(target_os = "windows")]
 #[tauri::command(async)]
 fn get_media_timeline() -> Result<MediaTimeline, String> {
+    const WINDOWS_TO_UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+    const TICKS_PER_MS: i64 = 10_000;
+
     let session = get_current_session()?;
     let timeline = session.GetTimelineProperties()
         .map_err(|e| format!("Failed to get timeline properties: {}", e))?;
-    let position_ms = timeline.Position().map(timespan_to_ms)
+    let start_ticks = timeline.StartTime().map(|t| t.Duration).unwrap_or(0).max(0);
+    let end_ticks = timeline.EndTime().map(|t| t.Duration).unwrap_or(0).max(0);
+    let mut pos_ticks = timeline.Position().map(|t| t.Duration)
         .map_err(|e| format!("Failed to get position: {}", e))?;
-    let duration_ms = timeline.EndTime().map(timespan_to_ms)
-        .map_err(|e| format!("Failed to get duration: {}", e))?;
+
     let playback_info = session.GetPlaybackInfo()
         .map_err(|e| format!("Failed to get playback info: {}", e))?;
-    let controls = playback_info.Controls()
-        .map_err(|e| format!("Failed to get controls: {}", e))?;
-    let can_seek = controls.IsPlaybackPositionEnabled()
-        .map_err(|e| format!("Failed to check seek support: {}", e))?;
+    let is_playing = playback_info.PlaybackStatus().ok()
+        == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
+
+    // SMTC Position() is a snapshot from LastUpdatedTime() and stays frozen (often 0:00)
+    // during playback until pause/seek/track change, so extrapolate live elapsed time while playing.
+    if is_playing {
+        if let Ok(last_updated) = timeline.LastUpdatedTime() {
+            if last_updated.UniversalTime > WINDOWS_TO_UNIX_EPOCH_TICKS {
+                if let Ok(unix_now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+                    let now_universal = WINDOWS_TO_UNIX_EPOCH_TICKS
+                        .saturating_add((unix_now.as_secs() as i64).saturating_mul(10_000_000))
+                        .saturating_add((unix_now.subsec_nanos() as i64) / 100);
+                    if now_universal > last_updated.UniversalTime {
+                        let elapsed_ticks = now_universal - last_updated.UniversalTime;
+                        let playback_rate = playback_info
+                            .PlaybackRate()
+                            .ok()
+                            .and_then(|v| v.Value().ok())
+                            .filter(|r| r.is_finite() && *r > 0.0)
+                            .unwrap_or(1.0);
+                        let advanced_ticks = ((elapsed_ticks as f64) * playback_rate).round() as i64;
+                        pos_ticks = pos_ticks.saturating_add(advanced_ticks);
+                    }
+                }
+            }
+        }
+    }
+
+    let (clamped_pos_ticks, duration_ticks) = if end_ticks > start_ticks {
+        (pos_ticks.clamp(start_ticks, end_ticks) - start_ticks, end_ticks - start_ticks)
+    } else {
+        (pos_ticks.max(0), end_ticks)
+    };
+
+    let position_ms = (clamped_pos_ticks / TICKS_PER_MS) as u64;
+    let duration_ms = (duration_ticks / TICKS_PER_MS) as u64;
+    let can_seek = playback_info
+        .Controls()
+        .ok()
+        .and_then(|c| c.IsPlaybackPositionEnabled().ok())
+        .unwrap_or(false);
     Ok(MediaTimeline { position_ms, duration_ms, can_seek })
 }
 
@@ -2135,11 +2171,17 @@ fn get_media_timeline() -> Result<MediaTimeline, String> {
 #[tauri::command(async)]
 fn seek_media(position_ms: u64) -> Result<(), String> {
     let session = get_current_session()?;
-    let max_position_ms = i64::MAX as u64 / 10_000;
+    let start_ticks = session
+        .GetTimelineProperties()
+        .ok()
+        .and_then(|t| t.StartTime().ok())
+        .map(|t| t.Duration.max(0))
+        .unwrap_or(0);
+    let max_position_ms = (i64::MAX - start_ticks) as u64 / 10_000;
     if position_ms > max_position_ms {
         return Err("Playback position is too large".to_string());
     }
-    let requested_position = (position_ms as i64) * 10_000;
+    let requested_position = start_ticks + (position_ms as i64) * 10_000;
     let op = session.TryChangePlaybackPositionAsync(requested_position)
         .map_err(|e| format!("Failed to seek: {}", e))?;
     let _success = poll_bool_op(op)?;
@@ -3793,6 +3835,11 @@ fn get_platform_capabilities() -> platform::PlatformCapabilities {
     platform::current_capabilities()
 }
 
+#[tauri::command]
+fn is_msix_packaged() -> bool {
+    platform::is_packaged_store_app()
+}
+
 fn productivity_backup_path() -> std::path::PathBuf {
     let app_data = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
     std::path::Path::new(&app_data)
@@ -3941,8 +3988,10 @@ pub fn run() {
     #[cfg(desktop)]
     {
         use tauri::Emitter;
+        if !platform::is_packaged_store_app() {
+            builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+        }
         builder = builder
-            .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_process::init())
             .plugin(
                 tauri_plugin_global_shortcut::Builder::new()
@@ -4014,6 +4063,7 @@ pub fn run() {
             get_battery_info,
             // Platform capabilities
             get_platform_capabilities,
+            is_msix_packaged,
             // Settings persistence
             load_settings,
             save_settings,
@@ -4130,32 +4180,38 @@ pub fn run() {
                 let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
                 let open_settings_i = MenuItem::with_id(app, "workflow_open_settings", "Open Settings", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
-                let check_updates_i = MenuItem::with_id(app, "tray_check_updates", "Check for Updates", true, None::<&str>)
-                    .map_err(|e| e.to_string())?;
+                let is_store = platform::is_packaged_store_app();
+                let check_updates_i = if is_store {
+                    None
+                } else {
+                    Some(
+                        MenuItem::with_id(app, "tray_check_updates", "Check for Updates", true, None::<&str>)
+                            .map_err(|e| e.to_string())?,
+                    )
+                };
                 let sep3 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
                 let quit_i = MenuItem::with_id(app, "quit", "Quit Bifrost", true, None::<&str>)
                     .map_err(|e| e.to_string())?;
-                let menu = Menu::with_items(
-                    app,
-                    &[
-                        &toggle_vis_i,
-                        &expand_i,
-                        &tuck_i,
-                        &recenter_i,
-                        &sep1,
-                        &open_link_i,
-                        &open_clip_i,
-                        &open_shelf_i,
-                        &open_prod_i,
-                        &quick_task_i,
-                        &sep2,
-                        &open_settings_i,
-                        &check_updates_i,
-                        &sep3,
-                        &quit_i,
-                    ],
-                )
-                .map_err(|e| e.to_string())?;
+                let mut tray_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
+                    &toggle_vis_i,
+                    &expand_i,
+                    &tuck_i,
+                    &recenter_i,
+                    &sep1,
+                    &open_link_i,
+                    &open_clip_i,
+                    &open_shelf_i,
+                    &open_prod_i,
+                    &quick_task_i,
+                    &sep2,
+                    &open_settings_i,
+                ];
+                if let Some(ref item) = check_updates_i {
+                    tray_items.push(item);
+                }
+                tray_items.push(&sep3);
+                tray_items.push(&quit_i);
+                let menu = Menu::with_items(app, &tray_items).map_err(|e| e.to_string())?;
                 let mut tray_builder = TrayIconBuilder::new()
                     .menu(&menu)
                     .show_menu_on_left_click(true)

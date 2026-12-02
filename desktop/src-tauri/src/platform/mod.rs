@@ -48,3 +48,14 @@ pub fn current_capabilities() -> PlatformCapabilities {
         brightness: false,
     }
 }
+
+pub fn is_packaged_store_app() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        windows::is_packaged_store_app()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}

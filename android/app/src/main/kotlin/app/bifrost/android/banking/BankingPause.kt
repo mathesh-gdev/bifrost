@@ -90,8 +90,20 @@ object BankingPause {
         }
     }
 
+    /** Popular Indian UPI / banking packages pre-seeded until the user customizes [APPS]. */
+    val DEFAULT_UPI_PACKAGES: Set<String> = setOf(
+        "com.google.android.apps.nbu.paisa.user", // Google Pay
+        "com.phonepe.app",                        // PhonePe
+        "net.one97.paytm",                        // Paytm
+        "in.org.npci.upiapp",                     // BHIM
+    )
+
     /** The banking apps the user chose, by package. */
-    fun apps(context: Context): Set<String> = prefs(context).getStringSet(APPS, emptySet()).orEmpty().toSet()
+    fun apps(context: Context): Set<String> {
+        val p = prefs(context)
+        if (!p.contains(APPS)) return DEFAULT_UPI_PACKAGES
+        return p.getStringSet(APPS, emptySet()).orEmpty().toSet()
+    }
 
     fun setApps(context: Context, apps: Set<String>) {
         prefs(context).edit { putStringSet(APPS, apps.toSet()) }

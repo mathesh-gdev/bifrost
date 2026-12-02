@@ -9,8 +9,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine;
 use bifrost_core::{
-    ButtonAction, CALLS_AUDIO, CALLS_CONTROL, CALLS_DIAL, CALLS_LOG, CAMERA_CONTINUITY,
-    CONTACTS_READ, CallCommand, CallLogEntry, CameraCaptureMode, ConnectionPath, Contact,
+    ButtonAction, CALLS_AUDIO, CALLS_CONTROL, CALLS_DIAL, CALLS_LOG, CALLS_SHOW,
+    CAMERA_CONTINUITY, CONTACTS_READ, CONTACTS_SHOW, CallCommand, CallLogEntry, CameraCaptureMode,
+    ConnectionPath, Contact,
     DECK_ACTIONS, DeckState, DesktopNotificationEvent, DeviceId, DeviceInfo, DeviceKind,
     Direction, DiscoveredDevice, FileSource, INPUT_INJECT, KeyMod, LinkState, MIC_LISTEN,
     MIRROR_CAPTURE, MIRROR_H264, MIRROR_LISTEN, MIRROR_VIEW, MIRROR_VIRTUAL_DISPLAY, MicSink,
@@ -97,6 +98,15 @@ pub struct PhoneNotificationDto {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CallControlsDto {
+    pub muted: bool,
+    pub speaker: bool,
+    pub held: bool,
+    pub can_hold: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActiveCallDto {
     pub device_id: String,
     pub id: String,
@@ -106,6 +116,7 @@ pub struct ActiveCallDto {
     pub name: Option<String>,
     pub since: Option<i64>,
     pub media_auto_paused: bool,
+    pub controls: Option<CallControlsDto>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1455,7 +1466,7 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
             os: "Windows".into(),
             os_ver: std::env::consts::OS.into(),
             model: Some("Bifrost Desktop".into()),
-            accent: Some(0xFF22_D3EE),
+            accent: Some(0xFF7C_5CBF),
             screen: None,
             install_id: None,
         };
@@ -1470,11 +1481,13 @@ pub fn init_and_spawn(app: AppHandle, state: BifrostState) {
             "notify.mirror",
             "desktop.notify",
             "calls.handle",
+            CALLS_SHOW,
             CALLS_CONTROL,
             CALLS_DIAL,
             CALLS_LOG,
             CALLS_AUDIO,
             CONTACTS_READ,
+            CONTACTS_SHOW,
             "media.remote",
             "toggles.show",
             "links.open",
@@ -1633,6 +1646,12 @@ fn handle_node_event(app: &AppHandle, state: &BifrostState, evt: NodeEvent) {
                 name: call.name.clone(),
                 since: call.since,
                 media_auto_paused,
+                controls: call.controls.map(|c| CallControlsDto {
+                    muted: c.muted,
+                    speaker: c.speaker,
+                    held: c.held,
+                    can_hold: c.can_hold,
+                }),
             };
             let mut stopped_call_audio = false;
             {

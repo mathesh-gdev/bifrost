@@ -364,7 +364,7 @@ pub async fn fetch_media_lyrics(
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(8))
-        .user_agent("Bifrost/0.1.8 (https://github.com/mathesh-gdev/bifrost)")
+        .user_agent("Bifrost/1.0.0 (https://github.com/mathesh-gdev/bifrost)")
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
 

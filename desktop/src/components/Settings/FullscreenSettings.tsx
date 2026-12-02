@@ -50,7 +50,7 @@ function ToggleRow({
         onClick={() => onChange(!checked)}
         className={`relative w-10 h-6 rounded-full border transition-colors flex-shrink-0 ${
           checked
-            ? "bg-cyan-500/80 border-cyan-400"
+            ? "bg-[#7C5CBF] border-[#7C5CBF]"
             : "bg-zinc-800 border-white/15"
         } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
       >
@@ -92,12 +92,12 @@ export function FullscreenSettings() {
       {/* Sidebar */}
       <aside className="w-60 border-r border-white/10 bg-[#0D0E12] p-4 flex flex-col gap-1.5">
         <div className="flex items-center gap-2.5 px-2 pb-4 border-b border-white/10 mb-2">
-          <div className="w-7 h-7 rounded-md bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center">
-            <Sliders className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+          <div className="w-7 h-7 rounded-md bg-[#271E3B] border border-[#7C5CBF] flex items-center justify-center">
+            <Sliders className="w-4 h-4 text-[#C4B5FD]" strokeWidth={1.75} />
           </div>
           <div>
             <div className="text-[13px] font-semibold tracking-tight text-white">Bifrost Settings</div>
-            <div className="text-[10px] text-zinc-500 tabular-nums">v0.1.8</div>
+            <div className="text-[10px] text-zinc-500 tabular-nums">v1.0.0</div>
           </div>
         </div>
 
@@ -143,7 +143,7 @@ export function FullscreenSettings() {
                       onClick={() => void saveAppearancePatch({ mode })}
                       className={`h-20 rounded-lg border p-3 flex flex-col justify-between text-left transition-colors ${
                         selected
-                          ? "border-cyan-400/50 bg-cyan-400/10"
+                          ? "border-[#7C5CBF] bg-[#271E3B]"
                           : "border-white/10 bg-[#111216] hover:bg-white/[0.06]"
                       }`}
                     >
@@ -175,11 +175,40 @@ export function FullscreenSettings() {
                             : "border-white/10 bg-[#0A0A0D] text-zinc-300 hover:bg-white/10"
                         }`}
                       >
-                        <span className="w-3 h-3 rounded-full" style={{ backgroundColor: preset.value }} />
+                        <span className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: preset.value }} />
                         <span>{preset.name}</span>
                       </button>
                     );
                   })}
+                  <label
+                    className={`h-8 px-3 rounded-md border flex items-center gap-2 text-[11px] cursor-pointer transition-colors ${
+                      !ACCENT_PRESETS.some(
+                        (p) => p.value.toLowerCase() === appearance.active.accentColor.toLowerCase()
+                      )
+                        ? "border-white/40 bg-white/15 text-white"
+                        : "border-white/10 bg-[#0A0A0D] text-zinc-300 hover:bg-white/10"
+                    }`}
+                    title="Pick custom hex accent color"
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full border border-white/25"
+                      style={{ backgroundColor: appearance.active.accentColor }}
+                    />
+                    <span>Custom</span>
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-fA-F]{6}$/.test(appearance.active.accentColor)
+                          ? appearance.active.accentColor
+                          : "#7C5CBF"
+                      }
+                      onChange={(e) =>
+                        void saveAppearancePatch({ accent_color: e.target.value.toUpperCase() })
+                      }
+                      className="sr-only"
+                      aria-label="Pick custom accent color"
+                    />
+                  </label>
                 </div>
               </div>
 
@@ -201,7 +230,7 @@ export function FullscreenSettings() {
                   max={100}
                   value={appearance.active.opacity}
                   onChange={(e) => void saveAppearancePatch({ opacity: Number(e.target.value) })}
-                  className="w-full accent-cyan-400"
+                  className="w-full accent-[#7C5CBF]"
                 />
               </div>
 
@@ -216,7 +245,7 @@ export function FullscreenSettings() {
                     value={nameInput ?? settings.behavior.user_name}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="Your name"
-                    className="h-9 px-3 rounded-md border border-white/15 bg-[#0A0A0D] text-[12px] text-white w-44 focus:outline-none focus:border-cyan-400/50"
+                    className="h-9 px-3 rounded-md border border-white/15 bg-[#0A0A0D] text-[12px] text-white w-44 focus:outline-none focus:border-[#7C5CBF]"
                   />
                   <button
                     type="button"
@@ -225,7 +254,7 @@ export function FullscreenSettings() {
                       void update({ behavior: { user_name: val } });
                       setNameInput(null);
                     }}
-                    className="h-9 px-3 rounded-md bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[12px] font-medium hover:bg-cyan-500/30"
+                    className="h-9 px-3 rounded-md bg-[#7C5CBF] text-white text-[12px] font-medium hover:bg-[#6A4CA8]"
                   >
                     Save
                   </button>

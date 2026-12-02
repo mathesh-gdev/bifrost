@@ -87,8 +87,8 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
                       position: "absolute",
                       top: m === "notch" ? 0 : "50%",
                       translateY: m === "island" ? "-50%" : 0,
-                      background: "linear-gradient(135deg, rgba(20, 20, 22, 0.95), rgba(30, 30, 35, 0.9))",
-                      border: "1px solid rgba(255, 255, 255, 0.1)",
+                      background: "#18181B",
+                      border: "1px solid rgba(255, 255, 255, 0.14)",
                     }}
                     animate={{
                       width: isHovered ? 56 : 44,
@@ -154,10 +154,9 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
                 key={preset.value}
                 className="relative w-6 h-6 rounded-full"
                 style={{
-                  background: preset.value,
-                  boxShadow: isActive
-                    ? `0 0 0 2px rgba(0,0,0,0.5), 0 0 0 3.5px rgba(255,255,255,0.45)`
-                    : "0 0 0 1px rgba(255,255,255,0.1)",
+                  backgroundColor: preset.value,
+                  outline: isActive ? "2px solid #ffffff" : "1px solid rgba(255,255,255,0.2)",
+                  outlineOffset: isActive ? "2px" : "0px",
                 }}
                 onClick={() => onUpdate({ accentColor: preset.value, useAlbumAccent: false })}
                 whileHover={{ scale: 1.15 }}
@@ -226,7 +225,7 @@ export function AppearanceModule({ settings, animationSpeed = 1.0, onAnimationSp
         <motion.button
           type="button"
           className={`w-9 h-4 rounded-full p-0.5 transition-colors flex-shrink-0 ${
-            settings.useAlbumAccent ? "bg-cyan-400/75" : "bg-white/10"
+            settings.useAlbumAccent ? "bg-[#7C5CBF]" : "bg-white/10"
           }`}
           onClick={() => onUpdate({ useAlbumAccent: !settings.useAlbumAccent })}
           aria-label={settings.useAlbumAccent ? "Disable album art accent" : "Enable album art accent"}

@@ -69,8 +69,8 @@ function AppVolumeSlider({ session, onVolumeChange, onMuteToggle }: AppVolumeSli
   // Get app icon - simple colored circle based on app name hash
   const getAppColor = (name: string) => {
     const colors = [
-      "bg-cyan-500", "bg-blue-500", "bg-amber-500", "bg-violet-500",
-      "bg-orange-500", "bg-sky-500", "bg-rose-500", "bg-zinc-500",
+      "bg-[#7C5CBF]", "bg-[#2563EB]", "bg-[#D97706]", "bg-[#0D9488]",
+      "bg-[#059669]", "bg-[#DC2626]", "bg-[#52525B]",
     ];
     let hash = 0;
     for (let i = 0; i < name.length; i++) {

@@ -33,3 +33,14 @@ pub fn close_window_by_hwnd(hwnd: isize) -> Result<bool, String> {
             .map_err(|e| format!("Failed to close window: {e}"))
     }
 }
+
+/// Returns `true` when running inside a Windows MSIX / Microsoft Store package.
+#[cfg(target_os = "windows")]
+pub fn is_packaged_store_app() -> bool {
+    use windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
+    use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+
+    let mut len = 0u32;
+    let err = unsafe { GetCurrentPackageFullName(&mut len, None) };
+    err != APPMODEL_ERROR_NO_PACKAGE && (err == ERROR_INSUFFICIENT_BUFFER || len > 0)
+}

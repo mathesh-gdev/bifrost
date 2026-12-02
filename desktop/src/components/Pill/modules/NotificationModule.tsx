@@ -20,54 +20,33 @@ const hashString = (str: string): number => {
   return Math.abs(hash);
 };
 
-// Color arrays
-const gradientColors = [
-  "from-cyan-500/35 to-cyan-600/25",
-  "from-blue-500/35 to-blue-600/25",
-  "from-violet-500/35 to-violet-600/25",
-  "from-amber-500/35 to-amber-600/25",
-  "from-orange-500/35 to-orange-600/25",
-  "from-rose-500/35 to-rose-600/25",
-];
-
 const accentColors = [
-  { hex: "#22d3ee", rgb: "34, 211, 238" },   // cyan
-  { hex: "#3b82f6", rgb: "59, 130, 246" },   // blue
-  { hex: "#a78bfa", rgb: "167, 139, 250" },  // violet
-  { hex: "#f59e0b", rgb: "245, 158, 11" },   // amber
-  { hex: "#f97316", rgb: "249, 115, 22" },   // orange
-  { hex: "#f43f5e", rgb: "244, 63, 94" },    // rose
+  { hex: "#a98fe4", rgb: "124, 92, 191" },  // solid logo purple
+  { hex: "#60a5fa", rgb: "37, 99, 235" },    // solid blue
+  { hex: "#2dd4bf", rgb: "13, 148, 136" },   // solid teal
+  { hex: "#fbbf24", rgb: "217, 119, 6" },    // solid amber
+  { hex: "#fb923c", rgb: "234, 88, 12" },    // solid orange
+  { hex: "#f87171", rgb: "220, 38, 38" },    // solid red
 ];
 
 const solidColors = [
-  "bg-cyan-500", "bg-blue-500", "bg-violet-500",
-  "bg-amber-500", "bg-orange-500", "bg-rose-500",
+  "bg-[#7C5CBF]", "bg-[#2563EB]", "bg-[#0D9488]",
+  "bg-[#D97706]", "bg-[#EA580C]", "bg-[#DC2626]",
 ];
 
 // Cache for computed colors to avoid repeated calculations
 const colorCache = new Map<string, {
-  gradient: string;
   accent: { hex: string; rgb: string };
   solid: string;
 }>();
 
-// Get app color based on app name hash (gradient version for toast/cards)
-const getAppColorGradient = (name: string): string => {
-  const cached = colorCache.get(name);
-  if (cached) return cached.gradient;
-  
-  const result = gradientColors[hashString(name) % gradientColors.length];
-  colorCache.set(name, { gradient: result, accent: accentColors[hashString(name) % accentColors.length], solid: solidColors[hashString(name) % solidColors.length] });
-  return result;
-};
-
-// Get app accent color (hex for glows/borders)
+// Get app accent color (hex for solid badge borders/labels)
 const getAppAccentColor = (name: string): { hex: string; rgb: string } => {
   const cached = colorCache.get(name);
   if (cached) return cached.accent;
   
   const result = accentColors[hashString(name) % accentColors.length];
-  colorCache.set(name, { gradient: gradientColors[hashString(name) % gradientColors.length], accent: result, solid: solidColors[hashString(name) % solidColors.length] });
+  colorCache.set(name, { accent: result, solid: solidColors[hashString(name) % solidColors.length] });
   return result;
 };
 
@@ -77,7 +56,7 @@ const getAppColorSolid = (name: string): string => {
   if (cached) return cached.solid;
   
   const result = solidColors[hashString(name) % solidColors.length];
-  colorCache.set(name, { gradient: gradientColors[hashString(name) % gradientColors.length], accent: accentColors[hashString(name) % accentColors.length], solid: result });
+  colorCache.set(name, { accent: accentColors[hashString(name) % accentColors.length], solid: result });
   return result;
 };
 
@@ -290,19 +269,9 @@ function ToastCard({
 
   return (
     <div
-      className="relative w-[340px] rounded-2xl cursor-pointer overflow-hidden select-none"
+      className="relative w-[340px] rounded-lg cursor-pointer overflow-hidden select-none border border-white/15 bg-[#111216]"
       style={{
-        background:
-          "linear-gradient(135deg, rgba(22,22,26,0.96) 0%, rgba(32,32,38,0.94) 50%, rgba(18,18,22,0.97) 100%)",
-        boxShadow: [
-          `0 0 0 1px rgba(255,255,255,0.07)`,
-          `0 8px 32px rgba(0,0,0,0.4)`,
-          `0 2px 8px rgba(0,0,0,0.3)`,
-          `0 0 20px rgba(${accent.rgb}, 0.08)`,
-        ].join(", "),
-        // No backdrop-filter: the gradient above is ~94-97% opaque so a blur is
-        // near-invisible, and animating scale on a backdrop-filter element forces a
-        // per-frame blur re-sample. Dropping it removes that cost on every toast.
+        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
       }}
       onClick={(e) => {
         e.stopPropagation();
@@ -324,31 +293,11 @@ function ToastCard({
         }
       }}
     >
-      {/* Subtle top highlight */}
-      <div
-        className="absolute inset-x-0 top-0 h-px pointer-events-none"
-        style={{
-          background: `linear-gradient(90deg, transparent 10%, rgba(${accent.rgb}, 0.3) 50%, transparent 90%)`,
-        }}
-      />
-
-      {/* Glass sheen */}
-      <div
-        className="absolute inset-0 pointer-events-none rounded-2xl"
-        style={{
-          background: "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, transparent 40%)",
-        }}
-      />
-
       {/* Content */}
       <div className="relative flex items-start gap-3 px-3.5 py-3">
-        {/* App icon with accent glow */}
+        {/* Solid app icon */}
         <motion.div
-          className={`w-9 h-9 rounded-xl bg-gradient-to-br ${getAppColorGradient(notification.appName)} flex items-center justify-center flex-shrink-0`}
-          style={{
-            border: `1px solid rgba(${accent.rgb}, 0.25)`,
-            boxShadow: `0 0 12px rgba(${accent.rgb}, 0.15)`,
-          }}
+          className={`w-9 h-9 rounded-lg ${getAppColorSolid(notification.appName)} flex items-center justify-center flex-shrink-0 border border-white/15`}
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 500, damping: 25, delay: 0.05 }}
@@ -363,7 +312,7 @@ function ToastCard({
           <div className="flex items-center gap-1.5">
             <motion.span
               className="text-[12px] font-semibold tracking-wide"
-              style={{ color: accent.hex, textShadow: `0 0 8px rgba(${accent.rgb}, 0.3)` }}
+              style={{ color: accent.hex }}
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.25, delay: 0.08 }}
@@ -378,14 +327,14 @@ function ToastCard({
             >
               just now
             </motion.span>
-            <span className="px-1.5 py-0.5 rounded bg-cyan-400/15 border border-cyan-400/30 text-cyan-300 text-[9px] font-semibold uppercase tracking-wider">
+            <span className="px-1.5 py-0.5 rounded bg-[#271E3B] border border-[#7C5CBF] text-[#C4B5FD] text-[9px] font-semibold uppercase tracking-wider">
               {source}
             </span>
           </div>
-          {/* Subtle accent unread indicator line */}
+          {/* Solid accent unread indicator line */}
           <div
-            className="h-[2px] w-10 rounded-full mt-1 mb-0.5 opacity-75"
-            style={{ backgroundColor: "var(--bifrost-accent, #22D3EE)" }}
+            className="h-[2px] w-10 rounded-full mt-1 mb-0.5"
+            style={{ backgroundColor: "var(--bifrost-accent, #7C5CBF)" }}
           />
 
           <motion.h4
@@ -435,9 +384,9 @@ function ToastCard({
                     style={
                       act.reply
                         ? {
-                            borderColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 40%, transparent)",
-                            backgroundColor: "color-mix(in srgb, var(--bifrost-accent, #22D3EE) 16%, transparent)",
-                            color: "var(--bifrost-accent, #22D3EE)",
+                            borderColor: "var(--bifrost-accent, #7C5CBF)",
+                            backgroundColor: "#271E3B",
+                            color: "#E9D5FF",
                           }
                         : undefined
                     }
@@ -492,8 +441,8 @@ function ToastCard({
                     }}
                     onKeyDown={(e) => e.stopPropagation()}
                     style={{
-                      backgroundColor: "var(--bifrost-accent, #22D3EE)",
-                      color: "#09090B",
+                      backgroundColor: "var(--bifrost-accent, #7C5CBF)",
+                      color: "var(--bifrost-accent-fg, #ffffff)",
                     }}
                     className="h-7 px-2.5 rounded text-[10px] font-semibold disabled:opacity-40"
                   >
@@ -537,7 +486,7 @@ function ToastCard({
           className="absolute bottom-0 left-0 h-[2px] w-full rounded-full"
           style={{
             transformOrigin: "left",
-            background: `linear-gradient(90deg, rgba(${accent.rgb}, 0.6), rgba(${accent.rgb}, 0.2))`,
+            backgroundColor: "var(--bifrost-accent, #7C5CBF)",
           }}
           // scaleX (compositor-only) instead of animating width (layout+paint each frame).
           initial={{ scaleX: 1 }}
