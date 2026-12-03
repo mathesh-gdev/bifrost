@@ -45,7 +45,7 @@ export default function RootLayout({
       lang="en"
       className={`${figtree.variable} ${instrumentSerif.variable} ${spaceMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#0A0A0A] text-zinc-50 selection:bg-cyan-400 selection:text-zinc-950">
+      <body className="min-h-full flex flex-col bg-[#09090B] text-zinc-50 selection:bg-[#7C5CBF] selection:text-white">
         {children}
       </body>
     </html>

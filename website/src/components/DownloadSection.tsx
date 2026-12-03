@@ -57,7 +57,7 @@ export function DownloadSection() {
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#111114] px-3 py-1.5 font-mono text-xs text-zinc-300 tabular-nums">
               {state === "ready" ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" strokeWidth={2} aria-hidden="true" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#9D82D8]" strokeWidth={2} aria-hidden="true" />
               ) : (
                 <AlertCircle className="w-3.5 h-3.5 text-amber-400" strokeWidth={2} aria-hidden="true" />
               )}
@@ -118,7 +118,7 @@ export function DownloadSection() {
                 href={MICROSOFT_STORE_WEB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[48px] px-4 py-3 rounded-md bg-cyan-400 text-zinc-950 font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-cyan-300 transition-colors"
+                className="min-h-[48px] px-4 py-3 rounded-md bg-[#7C5CBF] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#8A6BCE] transition-colors"
               >
                 <ShoppingBag className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                 <span>Get from Microsoft Store (Recommended)</span>
@@ -149,16 +149,16 @@ export function DownloadSection() {
             </div>
           </div>
 
-          <div className="rounded-md border border-white/10 bg-[#0A0A0A] p-3.5 text-xs text-zinc-400 space-y-1.5">
+          <div className="rounded-md border border-white/10 bg-[#09090B] p-3.5 text-xs text-zinc-400 space-y-1.5">
             <p className="text-zinc-200 font-medium flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" strokeWidth={1.75} aria-hidden="true" />
+              <ShieldCheck className="w-4 h-4 text-[#9D82D8]" strokeWidth={1.75} aria-hidden="true" />
               Microsoft Store &amp; SmartScreen
             </p>
             <p>
               Installing from the{" "}
               <a
                 href={MICROSOFT_STORE_APP_URL}
-                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+                className="text-[#9D82D8] hover:text-white underline underline-offset-2"
               >
                 Microsoft Store app
               </a>{" "}
@@ -188,7 +188,7 @@ export function DownloadSection() {
               <a
                 href={apkUrl}
                 download
-                className="w-full min-h-[48px] px-4 py-3 rounded-md border border-cyan-400/40 bg-cyan-400/15 text-cyan-200 font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-cyan-400/25 transition-colors"
+                className="w-full min-h-[48px] px-4 py-3 rounded-md border border-[#7C5CBF] bg-[#271E3B] text-[#E9D5FF] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#34284E] transition-colors"
               >
                 <Smartphone className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>Download Android APK</span>
@@ -204,7 +204,7 @@ export function DownloadSection() {
               <a
                 href={sumsUrl}
                 download
-                className="text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 font-mono"
+                className="text-[#9D82D8] hover:text-white inline-flex items-center gap-1 font-mono"
               >
                 <span>SHA256SUMS.txt</span>
                 <Download className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />

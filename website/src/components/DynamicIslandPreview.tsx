@@ -58,11 +58,11 @@ const SCENARIOS: ScenarioMeta[] = [
 ];
 
 const RECENT_APPS = [
-  { id: "editor", name: "Code Editor", Icon: AppWindow, accent: "text-cyan-300" },
+  { id: "editor", name: "Code Editor", Icon: AppWindow, accent: "text-[#9D82D8]" },
   { id: "browser", name: "Browser", Icon: Globe, accent: "text-amber-300" },
   { id: "files", name: "Explorer", Icon: FolderOpen, accent: "text-zinc-200" },
-  { id: "player", name: "VLC Player", Icon: Music, accent: "text-amber-400" },
-  { id: "notes", name: "Clipboard", Icon: Clipboard, accent: "text-cyan-200" },
+  { id: "player", name: "VLC Player", Icon: Music, accent: "text-[#C4B5FD]" },
+  { id: "notes", name: "Clipboard", Icon: Clipboard, accent: "text-zinc-100" },
 ];
 
 export function DynamicIslandPreview() {
@@ -152,7 +152,7 @@ export function DynamicIslandPreview() {
               scenario === "media"
                 ? "border-amber-400/75"
                 : scenario === "drop"
-                  ? "border-cyan-400/75"
+                  ? "border-[#7C5CBF]"
                   : "border-white/15"
             } ${
               shape === "notch"
@@ -165,12 +165,12 @@ export function DynamicIslandPreview() {
               <div className="flex items-center gap-1.5 min-w-0">
                 {scenario === "media" ? (
                   <span className="inline-flex items-end gap-0.5 h-3.5" aria-hidden="true">
-                    <span className="w-0.5 h-3 bg-cyan-400 rounded-sm eq-bar eq-bar-1" />
-                    <span className="w-0.5 h-3.5 bg-cyan-400 rounded-sm eq-bar eq-bar-2" />
-                    <span className="w-0.5 h-2.5 bg-cyan-400 rounded-sm eq-bar eq-bar-3" />
+                    <span className="w-0.5 h-3 bg-[#7C5CBF] rounded-sm eq-bar eq-bar-1" />
+                    <span className="w-0.5 h-3.5 bg-[#9D82D8] rounded-sm eq-bar eq-bar-2" />
+                    <span className="w-0.5 h-2.5 bg-[#7C5CBF] rounded-sm eq-bar eq-bar-3" />
                   </span>
                 ) : (
-                  <span className="text-cyan-300 font-bold tracking-wider text-[11px]">BIFROST</span>
+                  <span className="text-[#9D82D8] font-bold tracking-wider text-[11px]">BIFROST</span>
                 )}
               </div>
 
@@ -182,14 +182,14 @@ export function DynamicIslandPreview() {
                   </span>
                 ) : (
                   <span>
-                    <span className="text-cyan-400">1</span>2:11
+                    <span className="text-[#9D82D8]">1</span>2:11
                   </span>
                 )}
               </div>
 
               <div className="flex items-center gap-2 text-zinc-300">
                 <span className="inline-flex items-center gap-0.5 text-[11px]">
-                  <BatteryCharging className="w-3.5 h-3.5 text-cyan-400" strokeWidth={1.75} aria-hidden="true" />
+                  <BatteryCharging className="w-3.5 h-3.5 text-[#9D82D8]" strokeWidth={1.75} aria-hidden="true" />
                   92%
                 </span>
                 <span className="inline-flex items-center justify-center min-w-[20px] px-1 rounded bg-red-500/20 text-red-300 border border-red-400/30 text-[10px]">
@@ -234,7 +234,7 @@ export function DynamicIslandPreview() {
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-md border border-white/10 bg-[#17171C] flex items-center justify-center flex-shrink-0">
-                        <Music className="w-4 h-4 text-cyan-300" strokeWidth={1.75} aria-hidden="true" />
+                        <Music className="w-4 h-4 text-[#9D82D8]" strokeWidth={1.75} aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-white truncate">
@@ -255,7 +255,7 @@ export function DynamicIslandPreview() {
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Bell className="w-3.5 h-3.5 text-cyan-300 flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <Bell className="w-3.5 h-3.5 text-[#9D82D8] flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span className="text-xs font-semibold text-white truncate">
                           Rohan Verma · Messages
                         </span>
@@ -288,7 +288,7 @@ export function DynamicIslandPreview() {
                       />
                       <button
                         type="submit"
-                        className="min-h-[34px] px-2.5 rounded-md bg-cyan-400 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1 hover:bg-cyan-300 transition-colors"
+                        className="min-h-[34px] px-2.5 rounded-md bg-[#7C5CBF] text-white text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#8A6BCE] transition-colors"
                       >
                         <Send className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
                         <span>{replySent ? "Sent" : "Send"}</span>
@@ -300,8 +300,8 @@ export function DynamicIslandPreview() {
                 {scenario === "mirror" && (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-md border border-cyan-400/30 bg-cyan-400/10 flex items-center justify-center flex-shrink-0">
-                        <MonitorSmartphone className="w-4 h-4 text-cyan-300" strokeWidth={1.75} aria-hidden="true" />
+                      <div className="w-9 h-9 rounded-md border border-[#7C5CBF]/50 bg-[#271E3B] flex items-center justify-center flex-shrink-0">
+                        <MonitorSmartphone className="w-4 h-4 text-[#E9D5FF]" strokeWidth={1.75} aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-white">
@@ -312,21 +312,21 @@ export function DynamicIslandPreview() {
                         </p>
                       </div>
                     </div>
-                    <Keyboard className="w-4 h-4 text-cyan-300 flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Keyboard className="w-4 h-4 text-[#9D82D8] flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                 )}
 
                 {scenario === "drop" && (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-md border border-cyan-400/40 bg-cyan-400/10 flex items-center justify-center flex-shrink-0">
-                        <Upload className="w-4 h-4 text-cyan-300" strokeWidth={1.75} aria-hidden="true" />
+                      <div className="w-9 h-9 rounded-md border border-[#7C5CBF]/60 bg-[#271E3B] flex items-center justify-center flex-shrink-0">
+                        <Upload className="w-4 h-4 text-[#E9D5FF]" strokeWidth={1.75} aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-white truncate">
                           invoice-nov-2026.pdf (1.4 MB)
                         </p>
-                        <p className="text-[11px] text-cyan-300">
+                        <p className="text-[11px] text-[#9D82D8]">
                           Ready to send to OnePlus 12
                         </p>
                       </div>
@@ -359,8 +359,8 @@ export function DynamicIslandPreview() {
                 aria-pressed={active}
                 className={`min-h-[40px] px-2 py-1.5 rounded-md border text-xs font-medium transition-colors ${
                   active
-                    ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200"
-                    : "border-white/10 bg-[#0A0A0A] text-zinc-400 hover:text-zinc-100 hover:border-white/20"
+                    ? "border-[#7C5CBF] bg-[#7C5CBF] text-white"
+                    : "border-white/10 bg-[#09090B] text-zinc-400 hover:text-zinc-100 hover:border-white/20"
                 }`}
               >
                 {item.label}

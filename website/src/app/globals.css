@@ -2,15 +2,17 @@
 
 :root {
   color-scheme: dark;
-  --background: #0a0a0a;
-  --surface: #111114;
-  --surface-elevated: #17171c;
+  --background: #09090b;
+  --surface: #121216;
+  --surface-elevated: #18181d;
   --foreground: #fafafa;
-  --muted: #a1a1aa;
+  --muted: rgba(228, 228, 231, 0.68);
   --border-subtle: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.18);
-  --accent: #22d3ee;
-  --accent-amber: #f59e0b;
+  --accent: #7c5cbf;
+  --accent-muted: #9d82d8;
+  --accent-soft: #271e3b;
+  --accent-amber: #d97706;
 }
 
 @theme inline {
@@ -118,6 +120,61 @@ body {
   }
   .eq-bar-3 {
     animation: bar-pulse 0.95s ease-in-out 0.3s infinite;
+  }
+}
+
+/* Scroll-driven header progress bar (compositor-only, zero JS listeners) */
+@keyframes scroll-progress-scale {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.scroll-progress-bar {
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-progress-bar {
+      animation: scroll-progress-scale linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* Native lightbox dialog smooth discrete entry/exit */
+dialog.showcase-dialog {
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 0.22s ease-out,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+
+dialog.showcase-dialog[open] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@starting-style {
+  dialog.showcase-dialog[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.showcase-dialog,
+  dialog.showcase-dialog[open] {
+    transform: none;
+    transition: opacity 0.12s ease-out, overlay 0.12s allow-discrete, display 0.12s allow-discrete;
   }
 }
 
